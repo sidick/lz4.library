@@ -3,9 +3,9 @@
 [LZ4](https://lz4.org) 1.11.1 as a shared library for classic AmigaOS (68000 and
 up), with `xpkLZ04.library`, an XPK packer that uses it.
 
-Not released yet. It is tested under
-[volamos](https://github.com/sidick/volamos) and Copperline, not yet on a real
-Amiga.
+Not released yet. All testing so far is in emulators,
+[volamos](https://github.com/sidick/volamos) and Copperline: **it has not run on a
+real Amiga**. `release/README.txt` says what was tested.
 
 - `lz4.library` has LZ4's block, streaming, HC and frame functions under their
   usual names. The build makes an autodoc, `build/gen/lz4.doc`, from
@@ -27,6 +27,9 @@ checksum. Chunks are independent of each other.
 | 60-79 (default 60) | HC level 3 |
 | 80-94 | HC level 5 |
 | 95-100 | HC level 10 |
+
+The speeds XPK shows for these modes are estimates for a 50 MHz 68060 from an
+emulator, not measurements.
 
 ## Building
 
@@ -50,7 +53,8 @@ implementations).
 
 ## Speed
 
-See `docs/benchmarks.md`. The figures are from emulators so far.
+See `docs/benchmarks.md`. Every figure is from an emulator, and the two
+emulators disagree about the 68060 by a factor of 1.8 to 3.6.
 
 ## Licence
 

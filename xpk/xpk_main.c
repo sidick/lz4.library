@@ -30,8 +30,10 @@ static const char libId[] = SUB_IDSTRING;
 static const char verTag[] __attribute__((used)) = "$VER: " SUB_IDSTRING;
 
 /* The packing modes. Level 10 is the top: 11 and 12 take several times as long
- * for no gain worth having. Speeds are for a 68060 at 50 MHz, estimated with
- * volamos until measured on the real thing; ratios are the Canterbury corpus. */
+ * for no gain worth having. Speeds are KB/s for a 68060 at 50 MHz. They are
+ * estimates from volamos, not measured on a real Amiga: docs/benchmarks.md has
+ * figures from about half to nearly twice these, depending on the emulator.
+ * Ratios are for the Canterbury corpus. */
 #define FAST_MEM sizeof(LZ4_stream_t)
 #define HC_MEM   sizeof(LZ4_streamHC_t)
 #define OPT_MEM  (HC_MEM + 65584UL)  /* lz4.library allocates this for level 10 */

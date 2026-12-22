@@ -22,6 +22,11 @@ There are two builds: Libs-68000 for any Amiga, and Libs-68020, which is
 faster, for a 68020 or better, the 68060 included. README.txt says how to
 install them.
 
+Not tested on a real Amiga yet: all testing and every speed given is from
+emulators (volamos and Copperline). lz4.library has also run on the 3.2 ROM
+under emulation; Kickstart 2.0 is the intended minimum but has not been
+tried. Reports from real machines are welcome.
+
 xpkLZ04.library needs lz4.library and xpkmaster.library (the XPK user
 package on Aminet).
 
