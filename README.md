@@ -7,7 +7,8 @@ Not released yet. It is tested under
 [volamos](https://github.com/sidick/volamos), not yet on a real Amiga.
 
 - `lz4.library` has LZ4's block, streaming, HC and frame functions under their
-  usual names. They are listed in `library/sfd/lz4_lib.sfd`. Its version number
+  usual names. The build makes an autodoc, `build/gen/lz4.doc`, from
+  `library/sfd/lz4_lib.sfd` and `autodocs/lz4.txt`. The library's version number
   is its own, starting at 1.0; the LZ4 version is in the ID string.
 - `xpkLZ04.library` goes in `LIBS:compressors/` and needs `lz4.library`.
 

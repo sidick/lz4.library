@@ -49,3 +49,4 @@ jobs:
           path: |
             build/amiga-${{ matrix.cpu }}/lz4.library
             build/amiga-${{ matrix.cpu }}/compressors/xpkLZ04.library
+            build/gen/lz4.doc

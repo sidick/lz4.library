@@ -1,0 +1,1309 @@
+Text for lz4.doc. tools/make_autodoc.py adds the prototypes and registers.
+
+== --background--
+lz4.library is LZ4, by Yann Collet, as a shared library. LZ4 compresses
+moderately well and decompresses very quickly. There are three ways to
+use it:
+
+Blocks      One call packs a buffer. The result holds no sizes and no
+            checksum: the program must store the packed size, and know
+            the unpacked size or an upper limit for it.
+            LZ4_compress_default(), LZ4_compress_HC() and
+            LZ4_decompress_safe().
+
+Streams     As blocks, but each block can refer to the data before it, so
+            small blocks pack better. LZ4_compress_fast_continue() and
+            LZ4_decompress_safe_continue().
+
+Frames      The format of .lz4 files, with sizes and optional checksums.
+            It can be written and read in pieces. Use this to exchange
+            data with other systems. The LZ4F_ functions.
+
+The HC functions pack more slowly and better. Unpacking is the same for
+both, and just as quick.
+
+VERSIONS
+    Open the library with the version from which the functions you need
+    exist: "(V1)" after a function's name means version 1. The library's
+    version is its own and says nothing about LZ4's. For that, see
+    LZ4_versionString().
+
+INCLUDES
+    <proto/lz4.h> declares the functions and LZ4Base. The types and
+    constants are in LZ4's own headers, lz4.h, lz4hc.h and lz4frame.h.
+    int, unsigned, size_t and enumerations are 32 bits wide.
+
+TASKS
+    Any number of tasks can use the library at once. A stream, context or
+    state must only be used by one task at a time. The functions make no
+    DOS calls, so tasks that are not processes can use them. They must
+    not be called from interrupts.
+
+STACK
+    A stack of 4096 bytes is enough. Large tables are allocated, with
+    AllocMem() and MEMF_PUBLIC, never put on the stack.
+
+MEMORY
+    Decompressing blocks allocates nothing. Functions that allocate say
+    so under NOTES. To avoid it when packing, provide the memory:
+    LZ4_compress_fast_extState() and LZ4_compress_HC_extStateHC().
+    Free what the library allocated with the library's function for it,
+    never with FreeMem() or free().
+
+EXAMPLE
+    struct Library *LZ4Base = OpenLibrary("lz4.library", 1);
+
+    if (LZ4Base) {
+        int max = LZ4_compressBound(size);
+        char *packed = max ? AllocMem(max, MEMF_PUBLIC) : NULL;
+
+        if (packed) {
+            int n = LZ4_compress_default(data, packed, size, max);
+            if (n > 0) {
+                /* Store size, n and the n bytes at packed. Later: */
+                if (LZ4_decompress_safe(packed, data, n, size) != size)
+                    Printf("The data is damaged.\n");
+            }
+            FreeMem(packed, max);
+        }
+        CloseLibrary(LZ4Base);
+    }
+
+== --frame-preferences--
+LZ4F_preferences_t says how to write a frame. Clear it first, then set what
+you need: zero is the default for every field. A NULL pointer in place of
+the structure also gives the defaults.
+
+    LZ4F_preferences_t prefs;
+    memset(&prefs, 0, sizeof(prefs));
+    prefs.compressionLevel = 3;
+    prefs.frameInfo.contentChecksumFlag = LZ4F_contentChecksumEnabled;
+
+compressionLevel    0 or 1: fast. 2 to 12: HC, see LZ4_compress_HC().
+                    Negative: faster, and packs less.
+autoFlush           1: LZ4F_compressUpdate() keeps no data back.
+favorDecSpeed       1: levels 10 to 12 prefer data that unpacks quickly.
+nbWorkers           Leave this 0: the library does not start tasks.
+reserved1, reserved0
+                    Must be 0.
+frameInfo           What the frame header says:
+
+  blockSizeID         LZ4F_max64KB (default), LZ4F_max256KB,
+                      LZ4F_max1MB or LZ4F_max4MB. Both sides need
+                      buffers of about this size, so larger blocks can
+                      make a file impossible to unpack on small systems.
+  blockMode           LZ4F_blockLinked (default): blocks refer to earlier
+                      ones and pack better. LZ4F_blockIndependent.
+  contentChecksumFlag 1: add a checksum of the unpacked data.
+  blockChecksumFlag   1: add a checksum of each packed block.
+  contentSize         Unpacked size, a 64-bit number, or 0 for unknown.
+  dictID              Number of the dictionary used, or 0 for none.
+  frameType           Set when reading: LZ4F_frame or
+                      LZ4F_skippableFrame.
+
+== --old-names--
+Eleven functions are the old names of others. They are here so that source
+for the AmigaOS 4 lz4.library compiles. New programs should not use them:
+
+    LZ4_compress()
+    LZ4_compress_limitedOutput()
+    LZ4_compressHC()
+    LZ4_compressHC_limitedOutput()
+    LZ4_compressHC2()
+    LZ4_compressHC2_limitedOutput()
+    LZ4_compressHC_withStateHC()
+    LZ4_compressHC_limitedOutput_withStateHC()
+    LZ4_compressHC2_withStateHC()
+    LZ4_compressHC2_limitedOutput_withStateHC()
+    LZ4_decompress_fast()
+
+Those without "limitedOutput" are not told the size of the output buffer.
+It must have LZ4_compressBound() bytes. LZ4_decompress_fast() is not safe
+with damaged data.
+
+A program for the AmigaOS 4 library asks for its version, 53. Here it must
+ask for version 1.
+
+== LZ4_versionNumber number
+get LZ4's version as a number
+FUNCTION
+Returns the version of LZ4 the library is built from. This is not the version
+of the library.
+RESULT
+number - major * 10000 + minor * 100 + release: 11101 for LZ4 1.11.1.
+SEE ALSO
+LZ4_versionString()
+
+== LZ4_versionString string
+get LZ4's version as text
+FUNCTION
+Returns the version of LZ4 the library is built from. This is not the version
+of the library.
+RESULT
+string - for example "1.11.1". Read only, and valid while the library is open.
+SEE ALSO
+LZ4_versionNumber()
+
+== LZ4_compressBound max
+get the largest size data can pack to
+FUNCTION
+Gives the size of the largest block that packing inputSize bytes can produce,
+which is when the data does not compress. A buffer of this size always
+suffices, and packing into it is quicker.
+INPUTS
+inputSize - number of bytes to pack, at most LZ4_MAX_INPUT_SIZE.
+RESULT
+max - size in bytes, or 0 if inputSize is negative or too large.
+SEE ALSO
+LZ4_compress_default(), LZ4_compress_HC()
+
+== LZ4_compress_default size
+pack a block
+FUNCTION
+Packs srcSize bytes into one block. This is LZ4_compress_fast() with an
+acceleration of 1.
+INPUTS
+src - the data.
+dst - buffer for the block. It must not overlap src.
+srcSize - number of bytes to pack, at most LZ4_MAX_INPUT_SIZE.
+dstCapacity - size of dst. With LZ4_compressBound(srcSize) bytes, the block
+    always fits.
+RESULT
+size - size of the block, or 0 if it did not fit or there was not enough
+    memory. The contents of dst are then undefined.
+NOTES
+Allocates about 16 KB during the call. LZ4_compress_fast_extState() does not.
+SEE ALSO
+LZ4_compressBound(), LZ4_decompress_safe(), LZ4_compress_HC()
+
+== LZ4_compress_fast size
+pack a block, with a choice of speed
+FUNCTION
+As LZ4_compress_default(), but can trade compression for speed.
+INPUTS
+src - the data.
+dst - buffer for the block.
+srcSize - number of bytes to pack, at most LZ4_MAX_INPUT_SIZE.
+dstCapacity - size of dst.
+acceleration - 1 is normal. Higher values are faster and pack less, up to
+    65537. Values below 1 count as 1.
+RESULT
+size - size of the block, or 0 if it did not fit or there was not enough
+    memory.
+NOTES
+Allocates about 16 KB during the call.
+SEE ALSO
+LZ4_compress_default(), LZ4_compress_fast_extState()
+
+== LZ4_sizeofState size
+get the size of the state for LZ4_compress_fast_extState()
+FUNCTION
+Says how much memory LZ4_compress_fast_extState() needs. Ask, as the size can
+change with the library.
+RESULT
+size - size in bytes.
+SEE ALSO
+LZ4_compress_fast_extState()
+
+== LZ4_compress_fast_extState size
+pack a block, using the caller's memory
+FUNCTION
+As LZ4_compress_fast(), but works in memory the caller provides and allocates
+nothing. Use it to pack many blocks without an allocation for each.
+INPUTS
+state - LZ4_sizeofState() bytes, from AllocMem() or otherwise on an 8-byte
+    boundary. It need not be cleared or set up.
+src - the data.
+dst - buffer for the block.
+srcSize - number of bytes to pack, at most LZ4_MAX_INPUT_SIZE.
+dstCapacity - size of dst.
+acceleration - see LZ4_compress_fast().
+RESULT
+size - size of the block, or 0 if it did not fit.
+SEE ALSO
+LZ4_sizeofState(), LZ4_compress_fast()
+
+== LZ4_compress_destSize size
+pack as much as fits in a buffer
+FUNCTION
+Packs data until dst is full or all of it is packed, and says how much was
+packed. Use it to fill blocks of a fixed size.
+INPUTS
+src - the data.
+dst - buffer for the block.
+srcSizePtr - number of bytes at src. Changed to the number that were packed.
+targetDstSize - size of dst, at least 1.
+RESULT
+size - size of the block, or 0 for failure.
+NOTES
+Allocates about 16 KB during the call.
+SEE ALSO
+LZ4_compress_HC_destSize()
+
+== LZ4_decompress_safe size
+unpack a block
+FUNCTION
+Unpacks one block. It never reads outside src or writes outside dst, even if
+the block is damaged or made to do harm.
+INPUTS
+src - the block.
+dst - buffer for the data.
+compressedSize - the exact size of the block.
+dstCapacity - size of dst, which must have room for all of the data.
+RESULT
+size - number of bytes unpacked, or a negative number for an error:
+    -1  the block is damaged or cut short, or an argument is wrong
+    -2  the data does not fit in dst
+    -3  the block refers to data before its start: the dictionary is
+        missing or wrong, or the block is damaged
+    Treat any negative number as an error: there may be more later.
+NOTES
+A block has no checksum, so some damage only shows as wrong data. If you know
+the unpacked size, compare it with the result.
+SEE ALSO
+LZ4_compress_default(), LZ4_decompress_safe_partial(),
+LZ4_decompress_safe_usingDict()
+
+== LZ4_decompress_safe_partial size
+unpack the start of a block
+FUNCTION
+As LZ4_decompress_safe(), but stops after targetOutputSize bytes. This saves
+time if only the start of the data is needed.
+INPUTS
+src - the block.
+dst - buffer for the data.
+srcSize - size of the block. If this is more than its exact size,
+    targetOutputSize must not be more than the unpacked size, or wrong data
+    can result without an error.
+targetOutputSize - number of bytes wanted, at most dstCapacity.
+dstCapacity - size of dst.
+RESULT
+size - number of bytes unpacked, or a negative number for an error, as from
+    LZ4_decompress_safe(). It is less than targetOutputSize if the block
+    holds less.
+SEE ALSO
+LZ4_decompress_safe()
+
+== LZ4_decompress_safe_usingDict size
+unpack a block that was packed with a dictionary
+FUNCTION
+As LZ4_decompress_safe(), for a block packed after LZ4_loadDict() or
+LZ4_loadDictHC(), or with earlier data as its dictionary.
+INPUTS
+src - the block.
+dst - buffer for the data.
+srcSize - the exact size of the block.
+dstCapacity - size of dst.
+dictStart - the same dictionary as was used for packing.
+dictSize - size of the dictionary.
+RESULT
+size - number of bytes unpacked, or a negative number for an error, as from
+    LZ4_decompress_safe().
+NOTES
+This is quickest if dst directly follows the dictionary in memory.
+SEE ALSO
+LZ4_loadDict(), LZ4_setStreamDecode()
+
+== LZ4_decompress_safe_partial_usingDict size
+unpack the start of a block that was packed with a dictionary
+FUNCTION
+LZ4_decompress_safe_partial() with a dictionary.
+INPUTS
+src - the block.
+dst - buffer for the data.
+compressedSize - size of the block; see LZ4_decompress_safe_partial().
+targetOutputSize - number of bytes wanted, at most maxOutputSize.
+maxOutputSize - size of dst.
+dictStart - the same dictionary as was used for packing.
+dictSize - size of the dictionary.
+RESULT
+size - number of bytes unpacked, or a negative number for an error, as from
+    LZ4_decompress_safe().
+SEE ALSO
+LZ4_decompress_safe_partial(), LZ4_decompress_safe_usingDict()
+
+== LZ4_createStream stream
+create a stream for packing
+FUNCTION
+Allocates and sets up a stream for LZ4_compress_fast_continue().
+RESULT
+stream - the stream, or NULL if there was not enough memory. Free it with
+    LZ4_freeStream().
+NOTES
+Allocates about 16 KB.
+SEE ALSO
+LZ4_freeStream(), LZ4_initStream(), LZ4_compress_fast_continue()
+
+== LZ4_freeStream zero
+free a stream
+FUNCTION
+Frees a stream from LZ4_createStream().
+INPUTS
+streamPtr - the stream. NULL is allowed.
+RESULT
+zero - always 0.
+SEE ALSO
+LZ4_createStream()
+
+== LZ4_initStream stream
+set up a stream in the caller's memory
+FUNCTION
+Makes a stream in memory the caller provides, in place of LZ4_createStream().
+There is nothing to free afterwards but that memory.
+INPUTS
+stateBuffer - the memory, on a longword boundary.
+size - its size, at least LZ4_sizeofState() bytes.
+RESULT
+stream - stateBuffer as a stream, or NULL if it is NULL or too small.
+SEE ALSO
+LZ4_createStream(), LZ4_resetStream_fast(), LZ4_sizeofState()
+
+== LZ4_resetStream_fast -
+start a new stream
+FUNCTION
+Makes a stream forget the data before, so that the next block does not depend
+on it. This is much quicker than LZ4_initStream().
+INPUTS
+streamPtr - a stream from LZ4_createStream() or LZ4_initStream(). Memory that
+    was never set up does not work.
+SEE ALSO
+LZ4_compress_fast_continue()
+
+== LZ4_loadDict size
+give a stream a dictionary
+FUNCTION
+Starts a new stream that can refer to a dictionary: data like that to be
+packed. This helps most with small amounts of data, up to a few KB. The same
+dictionary is needed to unpack.
+INPUTS
+streamPtr - the stream.
+dictionary - the dictionary. It must stay in place, unchanged, while it is in
+    use.
+dictSize - its size. Only the last 64 KB are used. 0 just resets the stream.
+RESULT
+size - number of bytes of the dictionary in use.
+SEE ALSO
+LZ4_loadDictSlow(), LZ4_attach_dictionary(), LZ4_decompress_safe_usingDict()
+
+== LZ4_loadDictSlow size
+give a stream a dictionary, prepared more thoroughly
+FUNCTION
+As LZ4_loadDict(), but takes longer over the dictionary so that data packs
+slightly better. Worth it for a dictionary that is used many times.
+INPUTS
+streamPtr - the stream.
+dictionary - the dictionary. It must stay in place, unchanged.
+dictSize - its size. Only the last 64 KB are used.
+RESULT
+size - number of bytes of the dictionary in use.
+SEE ALSO
+LZ4_loadDict(), LZ4_attach_dictionary()
+
+== LZ4_attach_dictionary -
+use a dictionary that another stream has loaded
+FUNCTION
+Lets a stream use the dictionary of another, without loading it again. Load
+the dictionary once with LZ4_loadDict() or LZ4_loadDictSlow(), then attach it
+before packing each piece of data.
+INPUTS
+workingStream - the stream that will pack. It forgets its earlier data.
+dictionaryStream - the stream with the dictionary, or NULL to detach it. The
+    stream and its dictionary must stay unchanged while they are in use.
+NOTES
+The dictionary is detached at the end of the first block.
+SEE ALSO
+LZ4_loadDict(), LZ4_compress_fast_continue()
+
+== LZ4_compress_fast_continue size
+pack the next block of a stream
+FUNCTION
+Packs a block that can refer to the last 64 KB of data packed before it with
+the same stream. The blocks must be unpacked in the same order, one at a time,
+with LZ4_decompress_safe_continue().
+INPUTS
+streamPtr - the stream.
+src - the data.
+dst - buffer for the block.
+srcSize - number of bytes to pack.
+dstCapacity - size of dst. With LZ4_compressBound(srcSize) bytes, the block
+    always fits.
+acceleration - see LZ4_compress_fast().
+RESULT
+size - size of the block, or 0 for an error. The stream must then be reset or
+    freed.
+NOTES
+The last 64 KB of data must still be at the same place, unchanged. If they
+cannot be, call LZ4_saveDict() first. Two buffers used in turn also work, of
+any size, if at least one byte lies between them, and so does a ring buffer.
+SEE ALSO
+LZ4_createStream(), LZ4_resetStream_fast(), LZ4_saveDict(),
+LZ4_decompress_safe_continue()
+
+== LZ4_saveDict size
+save the data that a stream refers to
+FUNCTION
+Copies the last data of a stream, up to 64 KB, to a safe place, and makes the
+stream refer to the copy. The buffers it was packed from can then be reused.
+INPUTS
+streamPtr - the stream.
+safeBuffer - where to copy the data to. It must stay unchanged until the next
+    call to LZ4_saveDict(), or while it is in use.
+maxDictSize - size of safeBuffer. More than 64 KB is not used.
+RESULT
+size - number of bytes saved, or 0 if there were none.
+SEE ALSO
+LZ4_compress_fast_continue()
+
+== LZ4_createStreamDecode stream
+create a stream for unpacking
+FUNCTION
+Allocates a small structure for LZ4_decompress_safe_continue(). It can be used
+for any number of streams, one after the other.
+RESULT
+stream - the stream, or NULL if there was not enough memory. Free it with
+    LZ4_freeStreamDecode(). Call LZ4_setStreamDecode() before using it.
+SEE ALSO
+LZ4_setStreamDecode(), LZ4_freeStreamDecode()
+
+== LZ4_freeStreamDecode zero
+free a stream for unpacking
+FUNCTION
+Frees a stream from LZ4_createStreamDecode().
+INPUTS
+LZ4_stream - the stream. NULL is allowed.
+RESULT
+zero - always 0.
+SEE ALSO
+LZ4_createStreamDecode()
+
+== LZ4_setStreamDecode success
+start unpacking a new stream
+FUNCTION
+Prepares for the first block of a stream, with a dictionary if one was used.
+Also call it after moving the last 64 KB of unpacked data, with their new
+place as the dictionary.
+INPUTS
+LZ4_streamDecode - the stream.
+dictionary - the dictionary, or NULL. It must stay in place, unchanged.
+dictSize - its size, or 0 for none.
+RESULT
+success - 1, or 0 if dictSize is negative.
+SEE ALSO
+LZ4_decompress_safe_continue()
+
+== LZ4_decoderRingBufferSize size
+get the size of a ring buffer for unpacking
+FUNCTION
+Gives the smallest ring buffer that can unpack a stream however it was packed.
+Blocks are unpacked one behind the other. When the space left is less than
+maxBlockSize, go on at the start of the buffer.
+INPUTS
+maxBlockSize - the largest unpacked size of a block.
+RESULT
+size - size in bytes, or 0 if maxBlockSize is not valid.
+SEE ALSO
+LZ4_decompress_safe_continue()
+
+== LZ4_decompress_safe_continue size
+unpack the next block of a stream
+FUNCTION
+Unpacks a block from LZ4_compress_fast_continue() or
+LZ4_compress_HC_continue(). It is as safe as LZ4_decompress_safe().
+INPUTS
+LZ4_streamDecode - the stream.
+src - the block.
+dst - buffer for the data.
+srcSize - the exact size of the block.
+dstCapacity - size of dst, which must have room for all of the data.
+RESULT
+size - number of bytes unpacked, or a negative number for an error, as from
+    LZ4_decompress_safe().
+NOTES
+The last 64 KB of unpacked data must still be where they were unpacked,
+unchanged. If they cannot be, copy them and call LZ4_setStreamDecode(). For a
+ring buffer, see LZ4_decoderRingBufferSize().
+SEE ALSO
+LZ4_setStreamDecode(), LZ4_compress_fast_continue()
+
+== LZ4_compress_HC size
+pack a block better, but more slowly
+FUNCTION
+As LZ4_compress_default(), but searches harder. The block is unpacked with
+LZ4_decompress_safe() like any other.
+INPUTS
+src - the data.
+dst - buffer for the block.
+srcSize - number of bytes to pack, at most LZ4_MAX_INPUT_SIZE.
+dstCapacity - size of dst. With LZ4_compressBound(srcSize) bytes, the block
+    always fits.
+compressionLevel - 1 to 12. 1 and 2 are the same, and the fastest. Levels
+    from 10 are the slowest: 12 can take many times as long as 9 and gain
+    little. Less than 1 means 9, more than 12 means 12.
+RESULT
+size - size of the block, or 0 if it did not fit or there was not enough
+    memory.
+NOTES
+Allocates about 320 KB during the call. LZ4_compress_HC_extStateHC() can use
+the caller's memory.
+SEE ALSO
+LZ4_compress_default(), LZ4_compressBound(), LZ4_decompress_safe()
+
+== LZ4_sizeofStateHC size
+get the size of the state for LZ4_compress_HC_extStateHC()
+FUNCTION
+Says how much memory LZ4_compress_HC_extStateHC() and
+LZ4_compress_HC_destSize() need. Ask, as the size can change with the library.
+RESULT
+size - size in bytes: about 256 KB.
+SEE ALSO
+LZ4_compress_HC_extStateHC(), LZ4_compress_HC_destSize()
+
+== LZ4_compress_HC_extStateHC size
+pack a block better, using the caller's memory
+FUNCTION
+As LZ4_compress_HC(), but works in memory the caller provides.
+INPUTS
+stateHC - LZ4_sizeofStateHC() bytes, from AllocMem() or otherwise on an 8-byte
+    boundary. It need not be cleared or set up.
+src - the data.
+dst - buffer for the block.
+srcSize - number of bytes to pack, at most LZ4_MAX_INPUT_SIZE.
+maxDstSize - size of dst.
+compressionLevel - see LZ4_compress_HC().
+RESULT
+size - size of the block, or 0 if it did not fit or there was not enough
+    memory.
+NOTES
+Levels 10 to 12 still allocate about 64 KB during the call. The others
+allocate nothing.
+SEE ALSO
+LZ4_sizeofStateHC(), LZ4_compress_HC()
+
+== LZ4_compress_HC_destSize size
+pack as much as fits in a buffer, better but more slowly
+FUNCTION
+As LZ4_compress_destSize(), with the HC functions.
+INPUTS
+stateHC - LZ4_sizeofStateHC() bytes, on an 8-byte boundary.
+src - the data.
+dst - buffer for the block.
+srcSizePtr - number of bytes at src. Changed to the number that were packed.
+targetDstSize - size of dst.
+compressionLevel - see LZ4_compress_HC().
+RESULT
+size - size of the block, or 0 for failure.
+NOTES
+Levels 10 to 12 allocate about 64 KB during the call.
+SEE ALSO
+LZ4_compress_destSize(), LZ4_sizeofStateHC()
+
+== LZ4_createStreamHC stream
+create a stream for packing better, but more slowly
+FUNCTION
+Allocates and sets up a stream for LZ4_compress_HC_continue(), at level 9. To
+choose another level, call LZ4_resetStreamHC_fast().
+RESULT
+stream - the stream, or NULL if there was not enough memory. Free it with
+    LZ4_freeStreamHC().
+NOTES
+Allocates about 320 KB.
+SEE ALSO
+LZ4_freeStreamHC(), LZ4_resetStreamHC_fast(), LZ4_compress_HC_continue()
+
+== LZ4_freeStreamHC zero
+free an HC stream
+FUNCTION
+Frees a stream from LZ4_createStreamHC().
+INPUTS
+streamHCPtr - the stream. NULL is allowed.
+RESULT
+zero - always 0.
+SEE ALSO
+LZ4_createStreamHC()
+
+== LZ4_initStreamHC stream
+set up an HC stream in the caller's memory
+FUNCTION
+Makes a stream in memory the caller provides, in place of
+LZ4_createStreamHC(), at level 9.
+INPUTS
+buffer - the memory, on a longword boundary.
+size - its size, at least LZ4_sizeofStateHC() bytes.
+RESULT
+stream - buffer as a stream, or NULL if it is NULL or too small.
+SEE ALSO
+LZ4_createStreamHC(), LZ4_resetStreamHC_fast(), LZ4_sizeofStateHC()
+
+== LZ4_resetStreamHC_fast -
+start a new HC stream and choose its level
+FUNCTION
+Makes a stream forget the data and dictionary before, and sets the level for
+the blocks that follow.
+INPUTS
+streamHCPtr - a stream from LZ4_createStreamHC() or LZ4_initStreamHC().
+compressionLevel - see LZ4_compress_HC().
+SEE ALSO
+LZ4_compress_HC_continue(), LZ4_loadDictHC()
+
+== LZ4_loadDictHC size
+give an HC stream a dictionary
+FUNCTION
+As LZ4_loadDict(), for an HC stream. Set the level first, with
+LZ4_resetStreamHC_fast(): the dictionary is prepared for that level.
+INPUTS
+streamHCPtr - the stream.
+dictionary - the dictionary. It must stay in place, unchanged, while it is in
+    use.
+dictSize - its size. Only the last 64 KB are used.
+RESULT
+size - number of bytes of the dictionary in use.
+SEE ALSO
+LZ4_resetStreamHC_fast(), LZ4_attach_HC_dictionary(), LZ4_loadDict()
+
+== LZ4_attach_HC_dictionary -
+use a dictionary that another HC stream has loaded
+FUNCTION
+As LZ4_attach_dictionary(), for HC streams. The dictionary stays attached
+until the stream is reset.
+INPUTS
+working_stream - the stream that will pack. It must just have been reset.
+dictionary_stream - a stream prepared by LZ4_loadDictHC(), or NULL to detach
+    it. The stream and its dictionary must stay unchanged while in use.
+SEE ALSO
+LZ4_loadDictHC(), LZ4_resetStreamHC_fast()
+
+== LZ4_compress_HC_continue size
+pack the next block of an HC stream
+FUNCTION
+As LZ4_compress_fast_continue(), for an HC stream. The blocks are unpacked
+with LZ4_decompress_safe_continue() like any other.
+INPUTS
+streamHCPtr - the stream.
+src - the data.
+dst - buffer for the block.
+srcSize - number of bytes to pack.
+maxDstSize - size of dst. With LZ4_compressBound(srcSize) bytes, the block
+    always fits.
+RESULT
+size - size of the block, or 0 for an error. The stream must then be reset or
+    freed.
+NOTES
+The last 64 KB of data must still be at the same place, unchanged. If they
+cannot be, call LZ4_saveDictHC() first.
+
+Levels 10 to 12 allocate about 64 KB during the call if the stream is from
+LZ4_initStreamHC() with only LZ4_sizeofStateHC() bytes.
+SEE ALSO
+LZ4_createStreamHC(), LZ4_saveDictHC(), LZ4_compress_HC_continue_destSize()
+
+== LZ4_compress_HC_continue_destSize size
+pack as much as fits as the next block of an HC stream
+FUNCTION
+As LZ4_compress_HC_continue(), but packs data until dst is full or all of it
+is packed, and says how much was packed.
+INPUTS
+LZ4_streamHCPtr - the stream.
+src - the data.
+dst - buffer for the block.
+srcSizePtr - number of bytes at src. Changed to the number that were packed.
+targetDstSize - size of dst.
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC_continue(), LZ4_compress_HC_destSize()
+
+== LZ4_saveDictHC size
+save the data that an HC stream refers to
+FUNCTION
+As LZ4_saveDict(), for an HC stream.
+INPUTS
+streamHCPtr - the stream.
+safeBuffer - where to copy the data to. It must stay unchanged while in use.
+maxDictSize - size of safeBuffer. More than 64 KB is not used.
+RESULT
+size - number of bytes saved.
+SEE ALSO
+LZ4_compress_HC_continue()
+
+== LZ4F_isError error
+test whether a result is an error
+FUNCTION
+The LZ4F_ functions return a size or an error in the same variable. This tells
+them apart. Check every result with it.
+INPUTS
+code - the result.
+RESULT
+error - not 0 if code is an error.
+SEE ALSO
+LZ4F_getErrorName()
+
+== LZ4F_getErrorName name
+get the name of an error
+FUNCTION
+Gives the name of an error, for messages and debugging.
+INPUTS
+code - a result for which LZ4F_isError() is not 0.
+RESULT
+name - for example "ERROR_contentChecksum_invalid". It is never NULL. Read
+    only, and valid while the library is open.
+SEE ALSO
+LZ4F_isError()
+
+== LZ4F_getVersion version
+get the version of the frame interface
+FUNCTION
+Gives the number that the create functions compare with LZ4F_VERSION. It is
+neither LZ4's version nor the library's.
+RESULT
+version - the library's LZ4F_VERSION.
+SEE ALSO
+LZ4F_createCompressionContext(), LZ4F_createDecompressionContext()
+
+== LZ4F_compressionLevel_max level
+get the highest compression level
+FUNCTION
+Gives the highest useful value for compressionLevel in LZ4F_preferences_t.
+RESULT
+level - the level: 12.
+SEE ALSO
+LZ4F_compressFrame()
+
+== LZ4F_compressFrameBound max
+get the largest size of a frame
+FUNCTION
+Gives the size of the largest frame LZ4F_compressFrame() can make from srcSize
+bytes with the same preferences.
+INPUTS
+srcSize - number of bytes to pack.
+preferencesPtr - the preferences, or NULL for the defaults.
+RESULT
+max - size in bytes.
+SEE ALSO
+LZ4F_compressFrame()
+
+== LZ4F_compressFrame size
+pack data into a complete frame
+FUNCTION
+Packs all of the data into one frame. Written to a file, the frame is a valid
+.lz4 file.
+INPUTS
+dstBuffer - buffer for the frame.
+dstCapacity - its size. With LZ4F_compressFrameBound() bytes, the frame always
+    fits.
+srcBuffer - the data.
+srcSize - number of bytes to pack.
+preferencesPtr - how to write the frame, or NULL for the defaults. See
+    --frame-preferences--.
+RESULT
+size - size of the frame, or an error: test it with LZ4F_isError().
+NOTES
+Allocates memory during the call: more for the HC levels, from 2 up.
+SEE ALSO
+LZ4F_compressFrameBound(), LZ4F_compressBegin(), LZ4F_decompress()
+
+== LZ4F_createCompressionContext error
+create a context for writing frames
+FUNCTION
+Allocates a context for packing a frame in pieces. It can be used for any
+number of frames, one after the other.
+INPUTS
+cctxPtr - where to store the pointer to the context.
+version - LZ4F_VERSION.
+RESULT
+error - 0, or an error: test it with LZ4F_isError().
+NOTES
+LZ4F_compressBegin() allocates further buffers. They stay with the context
+until it is freed.
+SEE ALSO
+LZ4F_freeCompressionContext(), LZ4F_compressBegin()
+
+== LZ4F_freeCompressionContext error
+free a context for writing frames
+FUNCTION
+Frees a context and its buffers, even if a frame is not finished.
+INPUTS
+cctx - the context. NULL is allowed.
+RESULT
+error - always 0.
+SEE ALSO
+LZ4F_createCompressionContext()
+
+== LZ4F_compressBegin size
+start a frame
+FUNCTION
+Writes the header of a frame. Then call LZ4F_compressUpdate() for the data, as
+often as needed, and LZ4F_compressEnd() to finish. Each call puts output in
+dstBuffer: write it out before the next.
+INPUTS
+cctx - the context.
+dstBuffer - buffer for the header.
+dstCapacity - its size. LZ4F_HEADER_SIZE_MAX bytes always suffice.
+prefsPtr - how to write the frame, or NULL for the defaults. See
+    --frame-preferences--.
+RESULT
+size - number of bytes in dstBuffer, or an error: test it with LZ4F_isError().
+NOTES
+Allocates buffers, depending on the level and block size.
+SEE ALSO
+LZ4F_createCompressionContext(), LZ4F_compressUpdate(), LZ4F_compressEnd()
+
+== LZ4F_compressBound max
+get the size of buffer that LZ4F_compressUpdate() needs
+FUNCTION
+Gives the most that one call of LZ4F_compressUpdate() can write. With a
+srcSize of 0, gives a size with which one call of LZ4F_flush() or
+LZ4F_compressEnd() is enough.
+INPUTS
+srcSize - number of bytes to be packed in one call.
+prefsPtr - the preferences of the frame, or NULL for the worst case.
+RESULT
+max - size in bytes. The frame's header is not included.
+SEE ALSO
+LZ4F_compressUpdate(), LZ4F_flush(), LZ4F_compressEnd()
+
+== LZ4F_compressUpdate size
+pack more data into a frame
+FUNCTION
+Adds data to the frame. Some of it may be kept in the context until there is
+enough for a block.
+INPUTS
+cctx - the context.
+dstBuffer - buffer for the output.
+dstCapacity - its size. With LZ4F_compressBound(srcSize) bytes, the output
+    always fits.
+srcBuffer - the data.
+srcSize - number of bytes to pack.
+cOptPtr - options, or NULL. Clear the structure before setting a field:
+    stableSrc - LZ4F_srcStable promises that the last 64 KB of data stay in
+        place, unchanged, which saves copying them.
+    uncompressed - 1 stores this data without packing it.
+RESULT
+size - number of bytes in dstBuffer, or an error: test it with LZ4F_isError().
+    0 is not an error: the data is being kept.
+NOTES
+After an error the frame cannot be continued. Start again with
+LZ4F_compressBegin().
+SEE ALSO
+LZ4F_compressBound(), LZ4F_compressBegin(), LZ4F_compressEnd()
+
+== LZ4F_flush size
+write out the data kept in a context
+FUNCTION
+Packs and writes all data given so far, without waiting for a full block. The
+frame can then be continued.
+INPUTS
+cctx - the context, with a frame in progress.
+dstBuffer - buffer for the output.
+dstCapacity - its size. LZ4F_compressBound() for 0 bytes gives one with which
+    a single call is enough.
+cOptPtr - options, or NULL. See LZ4F_compressUpdate().
+RESULT
+size - number of bytes in dstBuffer, which can be 0, or an error: test it with
+    LZ4F_isError(). If it equals dstCapacity there may be more: call again.
+SEE ALSO
+LZ4F_compressUpdate(), LZ4F_compressEnd()
+
+== LZ4F_compressEnd size
+finish a frame
+FUNCTION
+Writes the data still kept, the end mark and the checksum, if there is one.
+The context can then be used for another frame.
+INPUTS
+cctx - the context.
+dstBuffer - buffer for the output.
+dstCapacity - its size. LZ4F_compressBound() for 0 bytes gives one with which
+    a single call is enough.
+cOptPtr - options, or NULL. See LZ4F_compressUpdate().
+RESULT
+size - number of bytes in dstBuffer, or an error: test it with LZ4F_isError().
+    If it equals dstCapacity there may be more: call again.
+SEE ALSO
+LZ4F_compressBegin(), LZ4F_compressBound()
+
+== LZ4F_createDecompressionContext error
+create a context for reading frames
+FUNCTION
+Allocates a context for LZ4F_decompress(). It can be used for any number of
+frames, one after the other.
+INPUTS
+dctxPtr - where to store the pointer to the context.
+version - LZ4F_VERSION.
+RESULT
+error - 0, or an error: test it with LZ4F_isError().
+SEE ALSO
+LZ4F_freeDecompressionContext(), LZ4F_decompress()
+
+== LZ4F_freeDecompressionContext state
+free a context for reading frames
+FUNCTION
+Frees a context and its buffers.
+INPUTS
+dctx - the context. NULL is allowed.
+RESULT
+state - 0 if the last frame was completely unpacked. Anything else means it
+    was not; the context is freed all the same.
+SEE ALSO
+LZ4F_createDecompressionContext()
+
+== LZ4F_resetDecompressionContext -
+make a context ready for a new frame
+FUNCTION
+Abandons the frame being read. This is needed after an error, before the
+context is used again.
+INPUTS
+dctx - the context.
+SEE ALSO
+LZ4F_decompress()
+
+== LZ4F_headerSize size
+get the size of a frame's header
+FUNCTION
+Looks at the start of a frame and says how long its header is.
+INPUTS
+src - the start of the frame.
+srcSize - number of bytes there, at least LZ4F_MIN_SIZE_TO_KNOW_HEADER_LENGTH.
+RESULT
+size - size of the header, at most LZ4F_HEADER_SIZE_MAX, or an error: test it
+    with LZ4F_isError().
+SEE ALSO
+LZ4F_getFrameInfo()
+
+== LZ4F_getFrameInfo hint
+read a frame's header
+FUNCTION
+Says how a frame was written: for example its block size, unpacked size and
+dictionary. Call it before the first LZ4F_decompress() of a frame, or later to
+get the same information again. It is not needed for unpacking.
+INPUTS
+dctx - the context.
+frameInfoPtr - structure to fill in. See --frame-preferences--.
+srcBuffer - the start of the frame. LZ4F_HEADER_SIZE_MAX bytes always suffice.
+srcSizePtr - number of bytes there. Changed to the number used.
+RESULT
+hint - number of bytes that LZ4F_decompress() would like next, or an error:
+    test it with LZ4F_isError(). After an error the context is unchanged.
+NOTES
+This uses up the header. Go on with LZ4F_decompress() at srcBuffer plus the
+number of bytes used, not at the start of the frame.
+
+The information comes from the file, so do not trust it. Check contentSize
+before allocating that much memory.
+SEE ALSO
+LZ4F_headerSize(), LZ4F_decompress()
+
+== LZ4F_decompress hint
+unpack a frame, in pieces of any size
+FUNCTION
+Takes packed data, and gives as much unpacked data as it can. Call it until
+the result is 0. It is safe with damaged data.
+INPUTS
+dctx - the context.
+dstBuffer - buffer for the data. It can be a different one for each call.
+dstSizePtr - size of dstBuffer. Changed to the number of bytes written.
+srcBuffer - packed data.
+srcSizePtr - number of bytes there. Changed to the number used.
+dOptPtr - options, or NULL. Clear the structure before setting a field:
+    stableDst - 1 promises that the last 64 KB of unpacked data are always
+        directly before dstBuffer, for the rest of the frame.
+    skipChecksums - 1 ignores the checksums for the rest of the frame, which
+        saves time.
+RESULT
+hint - one of:
+    0 - the frame is complete. Bytes not used may be another frame.
+    more than 0 - there is more to come. The number is how many bytes would
+        suit the next call best, but any number will do.
+    an error - test it with LZ4F_isError(). The data may be wrong. Call
+        LZ4F_resetDecompressionContext() before using the context again.
+EXAMPLE
+/* Unpack from one file to another. */
+size_t hint = 1;
+LONG got;
+
+while (hint && (got = Read(in, inbuf, INSIZE)) > 0) {
+    size_t used = 0;
+    size_t written;
+
+    do {
+        size_t n = got - used;
+        written = OUTSIZE;
+        hint = LZ4F_decompress(dctx, outbuf, &written,
+                               inbuf + used, &n, NULL);
+        if (LZ4F_isError(hint)) return hint;
+        if (Write(out, outbuf, written) != written) return -1;
+        used += n;
+    } while (hint && (used < got || written == OUTSIZE));
+}
+/* If hint is not 0 here, the file is cut short. */
+NOTES
+Not all input is always used: give the rest again in the next call.
+
+A checksum of the data is only checked at the end of the frame. Until the
+result is 0, data already written may prove to be damaged.
+
+Allocates buffers of about the frame's block size, up to 4 MB each. They stay
+with the context until it is freed.
+SEE ALSO
+LZ4F_createDecompressionContext(), LZ4F_getFrameInfo(),
+LZ4F_resetDecompressionContext()
+
+== LZ4F_compressBegin_usingDict size
+start a frame that uses a dictionary
+FUNCTION
+As LZ4F_compressBegin(), with a dictionary: data like that to be packed. The
+same dictionary is needed to unpack. For many frames,
+LZ4F_compressBegin_usingCDict() is quicker.
+INPUTS
+cctx - the context.
+dstBuffer - buffer for the header.
+dstCapacity - its size. LZ4F_HEADER_SIZE_MAX bytes always suffice.
+dictBuffer - the dictionary. It must stay in place, unchanged, until the frame
+    is finished.
+dictSize - its size. Only the last 64 KB are used.
+prefsPtr - how to write the frame, or NULL for the defaults. Set
+    frameInfo.dictID to put the dictionary's number in the header.
+RESULT
+size - number of bytes in dstBuffer, or an error: test it with LZ4F_isError().
+SEE ALSO
+LZ4F_compressBegin(), LZ4F_decompress_usingDict()
+
+== LZ4F_decompress_usingDict hint
+unpack a frame that uses a dictionary
+FUNCTION
+As LZ4F_decompress(), with the dictionary that the frame was packed with.
+LZ4F_getFrameInfo() gives the dictionary's number, if the frame has one.
+INPUTS
+dctxPtr - the context.
+dstBuffer - buffer for the data.
+dstSizePtr - size of dstBuffer. Changed to the number of bytes written.
+srcBuffer - packed data.
+srcSizePtr - number of bytes there. Changed to the number used.
+dict - the dictionary. It must stay in place, unchanged, until the frame is
+    complete.
+dictSize - its size.
+decompressOptionsPtr - options, or NULL. See LZ4F_decompress().
+RESULT
+hint - as from LZ4F_decompress().
+SEE ALSO
+LZ4F_decompress(), LZ4F_compressBegin_usingDict()
+
+== LZ4F_createCDict cdict
+prepare a dictionary for use with many frames
+FUNCTION
+Prepares a dictionary once, so that each frame starts quickly. Any number of
+contexts and tasks can use it at the same time.
+INPUTS
+dictBuffer - the dictionary. It is copied, so it can be freed afterwards.
+dictSize - its size. Only the last 64 KB are used.
+RESULT
+cdict - the prepared dictionary, or NULL if there was not enough memory. Free
+    it with LZ4F_freeCDict().
+NOTES
+Allocates about 280 KB, and a copy of the dictionary.
+SEE ALSO
+LZ4F_freeCDict(), LZ4F_compressFrame_usingCDict(),
+LZ4F_compressBegin_usingCDict()
+
+== LZ4F_freeCDict -
+free a prepared dictionary
+FUNCTION
+Frees a dictionary from LZ4F_createCDict(). No frame may still be using it.
+INPUTS
+CDict - the dictionary. NULL is allowed.
+SEE ALSO
+LZ4F_createCDict()
+
+== LZ4F_compressFrame_usingCDict size
+pack data into a complete frame, with a prepared dictionary
+FUNCTION
+As LZ4F_compressFrame(), with a dictionary and the caller's context.
+INPUTS
+cctx - a context from LZ4F_createCompressionContext().
+dst - buffer for the frame.
+dstCapacity - its size. With LZ4F_compressFrameBound() bytes, the frame always
+    fits.
+src - the data.
+srcSize - number of bytes to pack.
+cdict - the dictionary, or NULL for none.
+preferencesPtr - how to write the frame, or NULL for the defaults. Set
+    frameInfo.dictID to put the dictionary's number in the header.
+RESULT
+size - size of the frame, or an error: test it with LZ4F_isError().
+SEE ALSO
+LZ4F_createCDict(), LZ4F_compressFrame(), LZ4F_decompress_usingDict()
+
+== LZ4F_compressBegin_usingCDict size
+start a frame that uses a prepared dictionary
+FUNCTION
+As LZ4F_compressBegin(), with a dictionary from LZ4F_createCDict().
+INPUTS
+cctx - the context.
+dstBuffer - buffer for the header.
+dstCapacity - its size. LZ4F_HEADER_SIZE_MAX bytes always suffice.
+cdict - the dictionary. It must exist until the frame is finished.
+prefsPtr - how to write the frame, or NULL for the defaults. Set
+    frameInfo.dictID to put the dictionary's number in the header.
+RESULT
+size - number of bytes in dstBuffer, or an error: test it with LZ4F_isError().
+SEE ALSO
+LZ4F_createCDict(), LZ4F_compressBegin(), LZ4F_decompress_usingDict()
+
+== LZ4_compress size
+old name: pack a block
+FUNCTION
+Use LZ4_compress_default(), which is told the size of the buffer.
+INPUTS
+source - the data.
+dest - buffer for the block, of at least LZ4_compressBound(sourceSize) bytes.
+sourceSize - number of bytes to pack.
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_default()
+
+== LZ4_compress_limitedOutput size
+old name of LZ4_compress_default()
+FUNCTION
+The same as LZ4_compress_default().
+INPUTS
+source - the data.
+dest - buffer for the block.
+sourceSize - number of bytes to pack.
+maxOutputSize - size of dest.
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_default()
+
+== LZ4_decompress_fast used
+unpack a block without checks (do not use)
+FUNCTION
+Unpacks a block whose unpacked size is known, but whose packed size is not.
+Use LZ4_decompress_safe().
+INPUTS
+source - the block.
+dest - buffer for the data, of at least originalSize bytes.
+originalSize - the exact unpacked size.
+RESULT
+used - number of bytes read from source, or a negative number for an error.
+    This is not the number of bytes unpacked.
+BUGS
+The function does not know where the block ends. If it is damaged, it can read
+past the end. Only use it on data that is certain to be good.
+SEE ALSO
+LZ4_decompress_safe()
+
+== LZ4_compressHC size
+old name: pack a block with HC at level 9
+FUNCTION
+Use LZ4_compress_HC(), which is told the size of the buffer.
+INPUTS
+source - the data.
+dest - buffer for the block, of at least LZ4_compressBound(inputSize) bytes.
+inputSize - number of bytes to pack.
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC()
+
+== LZ4_compressHC_limitedOutput size
+old name: pack a block with HC at level 9
+FUNCTION
+The same as LZ4_compress_HC() at level 9.
+INPUTS
+source - the data.
+dest - buffer for the block.
+inputSize - number of bytes to pack.
+maxOutputSize - size of dest.
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC()
+
+== LZ4_compressHC2 size
+old name: pack a block with HC
+FUNCTION
+Use LZ4_compress_HC(), which is told the size of the buffer.
+INPUTS
+source - the data.
+dest - buffer for the block, of at least LZ4_compressBound(inputSize) bytes.
+inputSize - number of bytes to pack.
+compressionLevel - see LZ4_compress_HC().
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC()
+
+== LZ4_compressHC2_limitedOutput size
+old name of LZ4_compress_HC()
+FUNCTION
+The same as LZ4_compress_HC().
+INPUTS
+source - the data.
+dest - buffer for the block.
+inputSize - number of bytes to pack.
+maxOutputSize - size of dest.
+compressionLevel - see LZ4_compress_HC().
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC()
+
+== LZ4_compressHC_withStateHC size
+old name: pack a block with HC at level 9, using the caller's memory
+FUNCTION
+Use LZ4_compress_HC_extStateHC(), which is told the size of the buffer.
+INPUTS
+state - see LZ4_compress_HC_extStateHC().
+source - the data.
+dest - buffer for the block, of at least LZ4_compressBound(inputSize) bytes.
+inputSize - number of bytes to pack.
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC_extStateHC()
+
+== LZ4_compressHC_limitedOutput_withStateHC size
+old name: pack with HC at level 9, in the caller's memory
+FUNCTION
+The same as LZ4_compress_HC_extStateHC() at level 9.
+INPUTS
+state - see LZ4_compress_HC_extStateHC().
+source - the data.
+dest - buffer for the block.
+inputSize - number of bytes to pack.
+maxOutputSize - size of dest.
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC_extStateHC()
+
+== LZ4_compressHC2_withStateHC size
+old name: pack a block with HC, using the caller's memory
+FUNCTION
+Use LZ4_compress_HC_extStateHC(), which is told the size of the buffer.
+INPUTS
+state - see LZ4_compress_HC_extStateHC().
+source - the data.
+dest - buffer for the block, of at least LZ4_compressBound(inputSize) bytes.
+inputSize - number of bytes to pack.
+compressionLevel - see LZ4_compress_HC().
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC_extStateHC()
+
+== LZ4_compressHC2_limitedOutput_withStateHC size
+old name of LZ4_compress_HC_extStateHC()
+FUNCTION
+The same as LZ4_compress_HC_extStateHC().
+INPUTS
+state - see LZ4_compress_HC_extStateHC().
+source - the data.
+dest - buffer for the block.
+inputSize - number of bytes to pack.
+maxOutputSize - size of dest.
+compressionLevel - see LZ4_compress_HC().
+RESULT
+size - size of the block, or 0 for failure.
+SEE ALSO
+LZ4_compress_HC_extStateHC()

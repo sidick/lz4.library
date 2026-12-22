@@ -30,7 +30,11 @@ GENERATED = $(GEN)/gates.c $(GEN)/gateproto.h $(GEN)/functable.inc \
             $(GEN)/clib/lz4_protos.h $(GEN)/inline/lz4.h $(GEN)/proto/lz4.h
 
 .PHONY: all test test-library test-xpk clean
-all: $(B)/lz4.library $(B)/compressors/xpkLZ04.library $(B)/test_library $(B)/test_xpk
+all: $(B)/lz4.library $(B)/compressors/xpkLZ04.library $(B)/test_library $(B)/test_xpk $(GEN)/lz4.doc
+
+$(GEN)/lz4.doc: tools/make_autodoc.py $(SFD) autodocs/lz4.txt
+	@mkdir -p $(@D)
+	tools/make_autodoc.py $(SFD) autodocs/lz4.txt $@
 
 GATE = --gateprefix=gate_ --libarg=none
 $(GEN)/gates.c:           MODE = gatestubs $(GATE)
