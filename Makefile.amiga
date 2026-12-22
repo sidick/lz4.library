@@ -12,6 +12,8 @@ B         = build/amiga-$(CPU)
 
 # The 68020 build must also run on a 68060, which lacks the 64-bit multiply.
 CPUFLAGS = $(if $(filter 68020,$(CPU)),-m68020-60,-m$(CPU)) -msoft-float
+# The files with the library's init are for any CPU, so that it can check for its own.
+INITFLAGS = -m68000 $(if $(filter-out 68000,$(CPU)),-DNEEDS_68020)
 CFLAGS  = -O2 -fomit-frame-pointer $(CPUFLAGS) -Wall -Wextra \
           -Iupstream -Icore -Ilibrary -I$(GEN)
 # The codec keeps its large tables off the caller's stack, which may be 4 KB.
@@ -30,7 +32,7 @@ GENERATED = $(GEN)/gates.c $(GEN)/gateproto.h $(GEN)/functable.inc \
             $(GEN)/clib/lz4_protos.h $(GEN)/inline/lz4.h $(GEN)/proto/lz4.h
 
 .PHONY: all test test-library test-xpk test-corpus clean
-all: $(B)/lz4.library $(B)/compressors/xpkLZ04.library $(B)/test_library $(B)/test_xpk $(B)/test_corpus $(B)/bench $(GEN)/lz4.doc
+all: $(B)/lz4.library $(B)/compressors/xpkLZ04.library $(B)/test_library $(B)/test_xpk $(B)/test_corpus $(B)/test_oldcpu $(B)/bench $(GEN)/lz4.doc
 
 $(GEN)/lz4.doc: tools/make_autodoc.py $(SFD) autodocs/lz4.txt
 	@mkdir -p $(@D)
@@ -57,7 +59,7 @@ $(B)/%.o: core/%.c $(HEADERS) Makefile.amiga
 	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $<
 $(B)/%.o: library/%.c $(HEADERS) $(GENERATED) Makefile.amiga
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $<
+	$(CC) $(filter-out $(CPUFLAGS),$(CFLAGS)) $(INITFLAGS) $(DEFS) -c -o $@ $<
 $(B)/gates.o: $(GENERATED) $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $(GEN)/gates.c
@@ -71,6 +73,10 @@ $(B)/test_library: tests/test_library.c $(GENERATED) $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DLZ4_DISABLE_DEPRECATE_WARNINGS -o $@ $<
 
+$(B)/test_oldcpu: tests/test_oldcpu.c
+	@mkdir -p $(@D)
+	$(CC) -O2 -m68000 -msoft-float -Wall -Wextra -o $@ $<
+
 # Always for the 68000, so that it runs anywhere. See tools/bench.py.
 $(B)/bench: tests/bench.c $(GENERATED) $(HEADERS)
 	@mkdir -p $(@D)
@@ -83,7 +89,7 @@ $(XPK)/include/xpk/xpk.h:
 	@echo 'run tools/fetch-xpk.sh first'; exit 1
 $(B)/xpk_main.o: xpk/xpk_main.c xpk/version.h $(XPK)/include/xpk/xpk.h $(GENERATED) $(HEADERS) Makefile.amiga
 	@mkdir -p $(@D)
-	$(CC) $(XPKFLAGS) -c -o $@ $<
+	$(CC) $(filter-out $(CPUFLAGS),$(XPKFLAGS)) $(INITFLAGS) -c -o $@ $<
 $(B)/compressors/xpkLZ04.library: $(B)/noexec.o $(B)/xpk_main.o
 	@mkdir -p $(@D)
 	$(CC) $(CPUFLAGS) -nostartfiles -o $@ $^ -lgcc
@@ -118,9 +124,49 @@ test-xpk: all
 	rm -rf $(B)/nolz4 && mkdir -p $(B)/nolz4/compressors
 	cp $(B)/xpkmaster.library $(B)/test_xpk $(B)/nolz4/ && cp $(B)/compressors/xpkLZ04.library $(B)/nolz4/compressors/
 	cd $(B)/nolz4 && $(VOLAMOS) --cpu $(RUN_CPU) --libs-dir . -V WORK:. --cwd WORK: test_xpk missing
+# The 68020 build on a 68000: neither library opens, and nothing crashes.
+ifneq ($(CPU),68000)
+	cd $(B) && $(VOLAMOS) --cpu 68000 --libs-dir . -V WORK:. --cwd WORK: test_oldcpu
+endif
 $(HOST)/host_client: FORCE
 	$(MAKE) -f Makefile $@ CC=cc CFLAGS=-O2
 FORCE:
+
+# The release archive, with both builds. test-dist runs the tests on what is in it.
+DISTNAME = LZ4_library
+DIST     = build/dist/$(DISTNAME)
+INC      = $(DIST)/Developer/include
+.PHONY: dist test-dist
+dist:
+	$(MAKE) -f Makefile.amiga CPU=68000 all
+	$(MAKE) -f Makefile.amiga CPU=68020 all
+	rm -rf build/dist
+	mkdir -p $(INC)/clib $(INC)/inline $(INC)/proto $(DIST)/Developer/sfd $(DIST)/Developer/autodocs $(DIST)/Docs
+	for cpu in 68000 68020; do \
+	  mkdir -p $(DIST)/Libs-$$cpu/compressors && \
+	  for lib in lz4.library compressors/xpkLZ04.library; do \
+	    $(AMIGA)/bin/m68k-amigaos-strip -o $(DIST)/Libs-$$cpu/$$lib build/amiga-$$cpu/$$lib || exit 1; done; done
+	cp upstream/lz4.h upstream/lz4hc.h upstream/lz4frame.h $(INC)/
+	for h in clib/lz4_protos.h inline/lz4.h proto/lz4.h; do cp $(GEN)/$$h $(INC)/$$h || exit 1; done
+	cp $(SFD) $(DIST)/Developer/sfd/
+	cp $(GEN)/lz4.doc $(DIST)/Developer/autodocs/
+	cp docs/benchmarks.md $(DIST)/Docs/
+	cp LICENSE release/README.txt release/$(DISTNAME).readme $(DIST)/
+	cp upstream/LICENSE $(DIST)/LICENSE-LZ4
+	cp release/$(DISTNAME).readme build/dist/
+	cd build/dist && lha aq $(DISTNAME).lha $(DISTNAME) && lha l $(DISTNAME).lha
+# The clients are built with the archive's headers alone.
+UNPACKED = build/dist-test/$(DISTNAME)
+test-dist: dist
+	rm -rf build/dist-test && mkdir -p build/dist-test
+	cd build/dist-test && lha xq ../dist/$(DISTNAME).lha
+	$(CC) -O2 -m68000 -msoft-float -Wall -Wextra -Ilibrary -I$(UNPACKED)/Developer/include \
+	  -DLZ4_DISABLE_DEPRECATE_WARNINGS -o build/dist-test/test_library tests/test_library.c
+	for cpu in 68000 68020; do \
+	  d=$(UNPACKED)/Libs-$$cpu; \
+	  cp build/dist-test/test_library build/amiga-68000/test_xpk build/amiga-68000/test_corpus $(XPK)/xpkmaster.library $$d/ || exit 1; \
+	  for t in test_library test_xpk "test_corpus TESTS:"; do \
+	    (cd $$d && $(VOLAMOS) --cpu $$cpu --stack 4096 --libs-dir . -V WORK:. -V TESTS:$(CURDIR)/tests --cwd WORK: $$t) || exit 1; done; done
 
 clean:
 	rm -rf build

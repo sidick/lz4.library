@@ -10,7 +10,12 @@
 
 #define LIB_STR2(x) #x
 #define LIB_STR(x) LIB_STR2(x)
+#ifdef NEEDS_68020
+#define LIB_BUILD "68020"
+#else
+#define LIB_BUILD "68000"
+#endif
 /* Needs lz4.h. */
 #define LIB_IDSTRING "lz4.library " LIB_STR(LIB_VERSION) "." LIB_STR(LIB_REVISION) \
-                     " (" LIB_DATE ") LZ4 " LZ4_VERSION_STRING "\r\n"
+                     " (" LIB_DATE ") LZ4 " LZ4_VERSION_STRING " " LIB_BUILD "\r\n"
 #endif

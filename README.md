@@ -38,6 +38,12 @@ checksum. Chunks are independent of each other.
 The Amiga build needs Docker, and `fetch-xpk.sh` needs `lha`. The libraries end
 up in `build/amiga-68000` and `build/amiga-68020`.
 
+    tools/amiga-make test-dist         # build/dist/LZ4_library.lha, tested
+
+The release archive has both builds. The 68000 one runs on any Amiga. The 68020
+one is faster, also runs on the 68030, 68040 and 68060, and does not open on
+anything older. Both pack to the same bytes.
+
 Both test runs include the fixed files in `tests/corpus` (good and damaged blocks,
 frames and XPK files) and `tests/foreign` (data packed by other LZ4
 implementations).

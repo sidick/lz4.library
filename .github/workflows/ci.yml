@@ -43,6 +43,16 @@ jobs:
           for cpu in 68040 68060; do
             make -f Makefile.amiga CPU=68020 RUN_CPU=$cpu test
           done
+      # The archive has both builds.
+      - if: matrix.cpu == '68020'
+        run: make -f Makefile.amiga test-dist
+      - if: matrix.cpu == '68020'
+        uses: actions/upload-artifact@v7
+        with:
+          name: LZ4_library
+          path: |
+            build/dist/LZ4_library.lha
+            build/dist/LZ4_library.readme
       - uses: actions/upload-artifact@v7
         with:
           name: lz4-${{ matrix.cpu }}

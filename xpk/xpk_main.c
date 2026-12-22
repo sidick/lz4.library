@@ -177,12 +177,19 @@ static BPTR LibClose(struct SubBase *base __asm("a6"))
 
 static ULONG LibReserved(void) { return 0; }
 
-/* Without lz4.library this one does not open, and XPK says it is missing. */
+/* As in library/lib_main.c, compiled for the 68000 to check for a 68020.
+ * Without lz4.library this one does not open, and XPK says it is missing. */
 static struct Library *LibInit(struct SubBase *base __asm("d0"),
                                BPTR seg __asm("a0"),
                                struct ExecBase *sys __asm("a6"))
 {
     SysBase = sys;
+#ifdef NEEDS_68020
+    if (!(sys->AttnFlags & AFF_68020)) {
+        freeBase(base);
+        return NULL;
+    }
+#endif
     LZ4Base = OpenLibrary((CONST_STRPTR)"lz4.library", NEEDS_LZ4LIB);
     if (!LZ4Base) {
         freeBase(base);

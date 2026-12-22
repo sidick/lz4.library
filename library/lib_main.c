@@ -60,6 +60,12 @@ static struct Library *LibOpen(struct LZ4LibBase *base __asm("a6"))
     return &base->lib;
 }
 
+static void freeBase(struct LZ4LibBase *base)
+{
+    FreeMem((char *)base - base->lib.lib_NegSize,
+            base->lib.lib_NegSize + base->lib.lib_PosSize);
+}
+
 static BPTR LibExpunge(struct LZ4LibBase *base __asm("a6"))
 {
     BPTR seg;
@@ -69,8 +75,7 @@ static BPTR LibExpunge(struct LZ4LibBase *base __asm("a6"))
     }
     seg = base->seglist;
     Remove(&base->lib.lib_Node);
-    FreeMem((char *)base - base->lib.lib_NegSize,
-            base->lib.lib_NegSize + base->lib.lib_PosSize);
+    freeBase(base);
     return seg;
 }
 
@@ -83,11 +88,19 @@ static BPTR LibClose(struct LZ4LibBase *base __asm("a6"))
 
 static ULONG LibReserved(void) { return 0; }
 
+/* This file is always compiled for the 68000, so that the 68020 build can refuse
+ * to open there instead of crashing. */
 static struct Library *LibInit(struct LZ4LibBase *base __asm("d0"),
                                BPTR seg __asm("a0"),
                                struct ExecBase *sys __asm("a6"))
 {
     SysBase = sys;
+#ifdef NEEDS_68020
+    if (!(sys->AttnFlags & AFF_68020)) {
+        freeBase(base);
+        return NULL;
+    }
+#endif
     base->seglist = seg;
     base->lib.lib_Node.ln_Type = NT_LIBRARY;
     base->lib.lib_Node.ln_Name = (char *)libName;
