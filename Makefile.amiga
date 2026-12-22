@@ -133,7 +133,7 @@ $(HOST)/host_client: FORCE
 FORCE:
 
 # The release archive, with both builds. test-dist runs the tests on what is in it.
-DISTNAME = LZ4_library
+DISTNAME = lz4_library
 DIST     = build/dist/$(DISTNAME)
 INC      = $(DIST)/Developer/include
 .PHONY: dist test-dist

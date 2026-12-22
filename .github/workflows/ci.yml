@@ -49,10 +49,10 @@ jobs:
       - if: matrix.cpu == '68020'
         uses: actions/upload-artifact@v7
         with:
-          name: LZ4_library
+          name: lz4_library
           path: |
-            build/dist/LZ4_library.lha
-            build/dist/LZ4_library.readme
+            build/dist/lz4_library.lha
+            build/dist/lz4_library.readme
       - uses: actions/upload-artifact@v7
         with:
           name: lz4-${{ matrix.cpu }}
