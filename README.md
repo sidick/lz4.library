@@ -1,0 +1,42 @@
+# lz4.library
+
+[LZ4](https://lz4.org) 1.11.1 as a shared library for classic AmigaOS (68000 and
+up), with `xpkLZ04.library`, an XPK packer that uses it.
+
+Not released yet. It is tested under
+[volamos](https://github.com/sidick/volamos), not yet on a real Amiga.
+
+- `lz4.library` has LZ4's block, streaming, HC and frame functions under their
+  usual names. They are listed in `library/sfd/lz4_lib.sfd`. Its version number
+  is its own, starting at 1.0; the LZ4 version is in the ID string.
+- `xpkLZ04.library` goes in `LIBS:compressors/` and needs `lz4.library`.
+
+## XPK format
+
+The packer ID is `LZ04`. Each packed XPK chunk is one raw LZ4 block, with
+nothing added: XPK's own chunk header holds the packed and unpacked sizes and a
+checksum. Chunks are independent of each other.
+
+| Mode | LZ4 setting |
+|---|---|
+| 0-19 | fast, acceleration 8 |
+| 20-39 | fast |
+| 40-59 | HC level 2 |
+| 60-79 (default 60) | HC level 3 |
+| 80-94 | HC level 5 |
+| 95-100 | HC level 10 |
+
+## Building
+
+    make test                          # the portable core, on the host
+    tools/fetch-xpk.sh                 # once: XPK headers and xpkmaster.library
+    tools/amiga-make test              # 68000 build and tests, in a container
+    tools/amiga-make CPU=68020 test    # 68020 and up
+
+The Amiga build needs Docker, and `fetch-xpk.sh` needs `lha`. The libraries end
+up in `build/amiga-68000` and `build/amiga-68020`.
+
+## Licence
+
+BSD 2-Clause: see `LICENSE`. LZ4 is by Yann Collet, under the same licence; its
+source is in `upstream/`, unmodified, with its own `LICENSE`.
