@@ -30,7 +30,7 @@ GENERATED = $(GEN)/gates.c $(GEN)/gateproto.h $(GEN)/functable.inc \
             $(GEN)/clib/lz4_protos.h $(GEN)/inline/lz4.h $(GEN)/proto/lz4.h
 
 .PHONY: all test test-library test-xpk clean
-all: $(B)/lz4.library $(B)/compressors/xpkLZ04.library $(B)/test_library $(B)/test_xpk $(GEN)/lz4.doc
+all: $(B)/lz4.library $(B)/compressors/xpkLZ04.library $(B)/test_library $(B)/test_xpk $(B)/bench $(GEN)/lz4.doc
 
 $(GEN)/lz4.doc: tools/make_autodoc.py $(SFD) autodocs/lz4.txt
 	@mkdir -p $(@D)
@@ -70,6 +70,11 @@ $(B)/lz4.library: $(OBJS)
 $(B)/test_library: tests/test_library.c $(GENERATED) $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DLZ4_DISABLE_DEPRECATE_WARNINGS -o $@ $<
+
+# Always for the 68000, so that it runs anywhere. See tools/bench.py.
+$(B)/bench: tests/bench.c $(GENERATED) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) -O2 -m68000 -msoft-float -Wall -Wextra -Iupstream -I$(GEN) -o $@ $<
 
 # The XPK sublibrary. tools/fetch-xpk.sh gets the headers and xpkmaster.library.
 XPK      = third_party/xpk

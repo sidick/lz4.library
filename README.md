@@ -4,7 +4,8 @@
 up), with `xpkLZ04.library`, an XPK packer that uses it.
 
 Not released yet. It is tested under
-[volamos](https://github.com/sidick/volamos), not yet on a real Amiga.
+[volamos](https://github.com/sidick/volamos) and Copperline, not yet on a real
+Amiga.
 
 - `lz4.library` has LZ4's block, streaming, HC and frame functions under their
   usual names. The build makes an autodoc, `build/gen/lz4.doc`, from
@@ -36,6 +37,10 @@ checksum. Chunks are independent of each other.
 
 The Amiga build needs Docker, and `fetch-xpk.sh` needs `lha`. The libraries end
 up in `build/amiga-68000` and `build/amiga-68020`.
+
+## Speed
+
+See `docs/benchmarks.md`. The figures are from emulators so far.
 
 ## Licence
 
