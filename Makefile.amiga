@@ -10,7 +10,9 @@ SFD       = library/sfd/lz4_lib.sfd
 GEN       = build/gen
 B         = build/amiga-$(CPU)
 
-CFLAGS  = -O2 -fomit-frame-pointer -m$(CPU) -msoft-float -Wall -Wextra \
+# The 68020 build must also run on a 68060, which lacks the 64-bit multiply.
+CPUFLAGS = $(if $(filter 68020,$(CPU)),-m68020-60,-m$(CPU)) -msoft-float
+CFLAGS  = -O2 -fomit-frame-pointer $(CPUFLAGS) -Wall -Wextra \
           -Iupstream -Icore -Ilibrary -I$(GEN)
 # The codec keeps its large tables off the caller's stack, which may be 4 KB.
 DEFS    = -DLZ4_HEAPMODE=1 -DLZ4HC_HEAPMODE=1 -DLZ4F_HEAPMODE=1 \
@@ -27,8 +29,8 @@ HEADERS = $(wildcard upstream/*.h core/*.h library/*.h)
 GENERATED = $(GEN)/gates.c $(GEN)/gateproto.h $(GEN)/functable.inc \
             $(GEN)/clib/lz4_protos.h $(GEN)/inline/lz4.h $(GEN)/proto/lz4.h
 
-.PHONY: all test clean
-all: $(B)/lz4.library $(B)/test_library
+.PHONY: all test test-library test-xpk clean
+all: $(B)/lz4.library $(B)/compressors/xpkLZ04.library $(B)/test_library $(B)/test_xpk
 
 GATE = --gateprefix=gate_ --libarg=none
 $(GEN)/gates.c:           MODE = gatestubs $(GATE)
@@ -57,7 +59,7 @@ $(B)/gates.o: $(GENERATED) $(HEADERS)
 	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $(GEN)/gates.c
 
 $(B)/lz4.library: $(OBJS)
-	$(CC) -m$(CPU) -msoft-float -nostartfiles -Wl,-Map,$@.map -o $@ $(OBJS) -lgcc -lc -lgcc
+	$(CC) $(CPUFLAGS) -nostartfiles -Wl,-Map,$@.map -o $@ $(OBJS) -lgcc -lc -lgcc
 	@! grep -E 'libc_a-(malloc|impure)' $@.map || { rm $@; echo 'newlib malloc was linked in'; exit 1; }
 	$(AMIGA)/bin/m68k-amigaos-size $@
 
@@ -65,10 +67,27 @@ $(B)/test_library: tests/test_library.c $(GENERATED) $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DLZ4_DISABLE_DEPRECATE_WARNINGS -o $@ $<
 
+# The XPK sublibrary. tools/fetch-xpk.sh gets the headers and xpkmaster.library.
+XPK      = third_party/xpk
+XPKFLAGS = $(CFLAGS) -I$(XPK)/include -DLZ4_DISABLE_DEPRECATE_WARNINGS
+$(XPK)/include/xpk/xpk.h:
+	@echo 'run tools/fetch-xpk.sh first'; exit 1
+$(B)/xpk_main.o: xpk/xpk_main.c xpk/version.h $(XPK)/include/xpk/xpk.h $(GENERATED) $(HEADERS) Makefile.amiga
+	@mkdir -p $(@D)
+	$(CC) $(XPKFLAGS) -c -o $@ $<
+$(B)/compressors/xpkLZ04.library: $(B)/noexec.o $(B)/xpk_main.o
+	@mkdir -p $(@D)
+	$(CC) $(CPUFLAGS) -nostartfiles -o $@ $^ -lgcc
+	$(AMIGA)/bin/m68k-amigaos-size $@
+$(B)/test_xpk: tests/test_xpk.c $(XPK)/include/xpk/xpk.h $(GENERATED) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(XPKFLAGS) -o $@ $<
+
 # A 4 KB caller stack, memory checking, and frames exchanged with the host build.
 RUN = cd $(B) && $(VOLAMOS) --cpu $(CPU) --stack 4096 --libs-dir . --sanitize --sanitize-lowmem --sanitize-wild --dirty-heap -V WORK:. --cwd WORK:
 HOST = build/host-$(shell uname -s)
-test: all $(HOST)/host_client
+test: test-library test-xpk
+test-library: all $(HOST)/host_client
 	tests/check_vectors.py $(SFD) tests/test_library.c
 	$(RUN) test_library
 	cd $(B) && $(VOLAMOS) --cpu $(CPU) -V WORK:. --cwd WORK: lz4.library; test $$? = 255
@@ -76,6 +95,14 @@ test: all $(HOST)/host_client
 	$(RUN) test_library read host.lz4
 	$(RUN) test_library write amiga.lz4
 	$(HOST)/host_client read $(B)/amiga.lz4
+# Through the real xpkmaster.library, then with lz4.library missing.
+test-xpk: all
+	cp $(XPK)/xpkmaster.library $(B)/
+	$(RUN) test_xpk sanitized
+	cd $(B) && $(VOLAMOS) --cpu $(CPU) --stack 4096 --libs-dir . -V WORK:. --cwd WORK: test_xpk
+	rm -rf $(B)/nolz4 && mkdir -p $(B)/nolz4/compressors
+	cp $(B)/xpkmaster.library $(B)/test_xpk $(B)/nolz4/ && cp $(B)/compressors/xpkLZ04.library $(B)/nolz4/compressors/
+	cd $(B)/nolz4 && $(VOLAMOS) --cpu $(CPU) --libs-dir . -V WORK:. --cwd WORK: test_xpk missing
 $(HOST)/host_client: FORCE
 	$(MAKE) -f Makefile $@ CC=cc CFLAGS=-O2
 FORCE:
