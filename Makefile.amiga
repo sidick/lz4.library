@@ -83,14 +83,16 @@ $(B)/test_xpk: tests/test_xpk.c $(XPK)/include/xpk/xpk.h $(GENERATED) $(HEADERS)
 	@mkdir -p $(@D)
 	$(CC) $(XPKFLAGS) -o $@ $<
 
+# RUN_CPU tests the build on a later CPU than the one it is for.
+RUN_CPU ?= $(CPU)
 # A 4 KB caller stack, memory checking, and frames exchanged with the host build.
-RUN = cd $(B) && $(VOLAMOS) --cpu $(CPU) --stack 4096 --libs-dir . --sanitize --sanitize-lowmem --sanitize-wild --dirty-heap -V WORK:. --cwd WORK:
+RUN = cd $(B) && $(VOLAMOS) --cpu $(RUN_CPU) --stack 4096 --libs-dir . --sanitize --sanitize-lowmem --sanitize-wild --dirty-heap -V WORK:. --cwd WORK:
 HOST = build/host-$(shell uname -s)
 test: test-library test-xpk
 test-library: all $(HOST)/host_client
 	tests/check_vectors.py $(SFD) tests/test_library.c
 	$(RUN) test_library
-	cd $(B) && $(VOLAMOS) --cpu $(CPU) -V WORK:. --cwd WORK: lz4.library; test $$? = 255
+	cd $(B) && $(VOLAMOS) --cpu $(RUN_CPU) -V WORK:. --cwd WORK: lz4.library; test $$? = 255
 	$(HOST)/host_client write $(B)/host.lz4
 	$(RUN) test_library read host.lz4
 	$(RUN) test_library write amiga.lz4
@@ -99,10 +101,10 @@ test-library: all $(HOST)/host_client
 test-xpk: all
 	cp $(XPK)/xpkmaster.library $(B)/
 	$(RUN) test_xpk sanitized
-	cd $(B) && $(VOLAMOS) --cpu $(CPU) --stack 4096 --libs-dir . -V WORK:. --cwd WORK: test_xpk
+	cd $(B) && $(VOLAMOS) --cpu $(RUN_CPU) --stack 4096 --libs-dir . -V WORK:. --cwd WORK: test_xpk
 	rm -rf $(B)/nolz4 && mkdir -p $(B)/nolz4/compressors
 	cp $(B)/xpkmaster.library $(B)/test_xpk $(B)/nolz4/ && cp $(B)/compressors/xpkLZ04.library $(B)/nolz4/compressors/
-	cd $(B)/nolz4 && $(VOLAMOS) --cpu $(CPU) --libs-dir . -V WORK:. --cwd WORK: test_xpk missing
+	cd $(B)/nolz4 && $(VOLAMOS) --cpu $(RUN_CPU) --libs-dir . -V WORK:. --cwd WORK: test_xpk missing
 $(HOST)/host_client: FORCE
 	$(MAKE) -f Makefile $@ CC=cc CFLAGS=-O2
 FORCE:

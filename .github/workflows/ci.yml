@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    name: Core on the host
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+      - run: make asan
+
+  amiga:
+    name: Libraries for ${{ matrix.cpu }}, under volamos
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu: ['68000', '68020']
+    # The image tools/amiga-make uses. Keep the two in step.
+    container: ghcr.io/sidick/amiga-dev:2
+    steps:
+      - uses: actions/checkout@v7
+      # The XPK files are not in the repository; the script checks their hashes.
+      - uses: actions/cache@v6
+        with:
+          path: third_party/xpk
+          key: xpk-${{ hashFiles('tools/fetch-xpk.sh') }}
+      - run: test -d third_party/xpk || tools/fetch-xpk.sh
+      - run: make -f Makefile.amiga CPU=${{ matrix.cpu }} test
+      # That build must also run on a 68040 and a 68060.
+      - if: matrix.cpu == '68020'
+        run: |
+          for cpu in 68040 68060; do
+            make -f Makefile.amiga CPU=68020 RUN_CPU=$cpu test
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lz4-${{ matrix.cpu }}
+          path: |
+            build/amiga-${{ matrix.cpu }}/lz4.library
+            build/amiga-${{ matrix.cpu }}/compressors/xpkLZ04.library
