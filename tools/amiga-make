@@ -1,0 +1,7 @@
+#!/bin/sh
+# Run Makefile.amiga in the amiga-dev container, the image CI uses.
+#   tools/amiga-make test
+set -eu
+IMAGE="${AMIGA_DEV_IMAGE:-ghcr.io/sidick/amiga-dev:2}"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+exec docker run --rm -v "$REPO:/work" -w /work "$IMAGE" make -f Makefile.amiga "$@"

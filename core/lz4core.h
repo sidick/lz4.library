@@ -15,12 +15,13 @@ typedef enum {
 } lz4c_status;
 
 typedef struct {
-    void *(*alloc)(size_t size);  /* zero-filled memory, or NULL */
+    void *(*alloc)(size_t size);  /* NULL on failure */
     void  (*release)(void *ptr);
 } lz4c_allocator;
 
 /* Install allocation hooks. Call once before any other call, never while
- * other tasks are inside the codec. NULL restores the C library. */
+ * other tasks are inside the codec. NULL restores the C library,
+ * or with LZ4C_NO_STDLIB makes every allocation fail. */
 void lz4c_set_allocator(const lz4c_allocator *a);
 
 /* Compress src into dst; *outLen receives the compressed size.

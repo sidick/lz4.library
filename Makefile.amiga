@@ -1,0 +1,84 @@
+# lz4.library and its tests, with GCC 16.2. Run it in the amiga-dev container
+# with tools/amiga-make, or directly where the toolchain is installed.
+AMIGA    ?= $(firstword $(wildcard /opt/amiga-16.2 /opt/m68k-amigaos-gcc-16.2))
+CPU      ?= 68000
+VOLAMOS  ?= volamos
+
+override CC = $(AMIGA)/bin/m68k-amigaos-gcc
+SFDC      = $(AMIGA)/bin/sfdc -q --target=m68k-amigaos
+SFD       = library/sfd/lz4_lib.sfd
+GEN       = build/gen
+B         = build/amiga-$(CPU)
+
+CFLAGS  = -O2 -fomit-frame-pointer -m$(CPU) -msoft-float -Wall -Wextra \
+          -Iupstream -Icore -Ilibrary -I$(GEN)
+# The codec keeps its large tables off the caller's stack, which may be 4 KB.
+DEFS    = -DLZ4_HEAPMODE=1 -DLZ4HC_HEAPMODE=1 -DLZ4F_HEAPMODE=1 \
+          -DLZ4_USER_MEMORY_FUNCTIONS=1 -DLZ4_DISABLE_DEPRECATE_WARNINGS \
+          -DLZ4C_NO_STDLIB -DXXH_NO_LONG_LONG
+# A 68000 faults on word access to odd addresses: go through memcpy.
+ifeq ($(CPU),68000)
+DEFS   += -DLZ4_FORCE_MEMORY_ACCESS=0 -DXXH_FORCE_MEMORY_ACCESS=0
+endif
+
+# noexec.o first: it is what runs if the file is executed.
+OBJS = $(addprefix $(B)/,noexec.o lib_main.o gates.o lz4core.o lz4.o lz4hc.o lz4frame.o xxhash.o)
+HEADERS = $(wildcard upstream/*.h core/*.h library/*.h)
+GENERATED = $(GEN)/gates.c $(GEN)/gateproto.h $(GEN)/functable.inc \
+            $(GEN)/clib/lz4_protos.h $(GEN)/inline/lz4.h $(GEN)/proto/lz4.h
+
+.PHONY: all test clean
+all: $(B)/lz4.library $(B)/test_library
+
+GATE = --gateprefix=gate_ --libarg=none
+$(GEN)/gates.c:           MODE = gatestubs $(GATE)
+$(GEN)/gateproto.h:       MODE = gateproto $(GATE)
+$(GEN)/functable.inc:     MODE = functable $(GATE)
+$(GEN)/clib/lz4_protos.h: MODE = clib
+$(GEN)/inline/lz4.h:      MODE = macros
+$(GEN)/proto/lz4.h:       MODE = proto
+$(GENERATED): $(SFD) Makefile.amiga
+	@mkdir -p $(@D)
+	$(SFDC) --mode=$(MODE) -o $@ $<
+
+# xxhash.c has a malloc() of its own; nothing calls it, but it would link newlib's.
+$(B)/xxhash.o: DEFS += -Dmalloc=LZ4_malloc -Dfree=LZ4_free
+$(B)/%.o: upstream/%.c $(HEADERS) Makefile.amiga
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $<
+$(B)/%.o: core/%.c $(HEADERS) Makefile.amiga
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $<
+$(B)/%.o: library/%.c $(HEADERS) $(GENERATED) Makefile.amiga
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $<
+$(B)/gates.o: $(GENERATED) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEFS) -c -o $@ $(GEN)/gates.c
+
+$(B)/lz4.library: $(OBJS)
+	$(CC) -m$(CPU) -msoft-float -nostartfiles -Wl,-Map,$@.map -o $@ $(OBJS) -lgcc -lc -lgcc
+	@! grep -E 'libc_a-(malloc|impure)' $@.map || { rm $@; echo 'newlib malloc was linked in'; exit 1; }
+	$(AMIGA)/bin/m68k-amigaos-size $@
+
+$(B)/test_library: tests/test_library.c $(GENERATED) $(HEADERS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DLZ4_DISABLE_DEPRECATE_WARNINGS -o $@ $<
+
+# A 4 KB caller stack, memory checking, and frames exchanged with the host build.
+RUN = cd $(B) && $(VOLAMOS) --cpu $(CPU) --stack 4096 --libs-dir . --sanitize --sanitize-lowmem --sanitize-wild --dirty-heap -V WORK:. --cwd WORK:
+HOST = build/host-$(shell uname -s)
+test: all $(HOST)/host_client
+	tests/check_vectors.py $(SFD) tests/test_library.c
+	$(RUN) test_library
+	cd $(B) && $(VOLAMOS) --cpu $(CPU) -V WORK:. --cwd WORK: lz4.library; test $$? = 255
+	$(HOST)/host_client write $(B)/host.lz4
+	$(RUN) test_library read host.lz4
+	$(RUN) test_library write amiga.lz4
+	$(HOST)/host_client read $(B)/amiga.lz4
+$(HOST)/host_client: FORCE
+	$(MAKE) -f Makefile $@ CC=cc CFLAGS=-O2
+FORCE:
+
+clean:
+	rm -rf build

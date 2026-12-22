@@ -1,4 +1,6 @@
+#ifndef LZ4C_NO_STDLIB
 #include <stdlib.h>
+#endif
 #include <limits.h>
 #include <string.h>
 
@@ -9,7 +11,15 @@
 static lz4c_allocator hooks;
 
 /* Upstream memory entry points (LZ4_USER_MEMORY_FUNCTIONS). */
-void *LZ4_malloc(size_t s)           { return hooks.alloc ? hooks.alloc(s) : malloc(s); }
+void *LZ4_malloc(size_t s)
+{
+    if (hooks.alloc) return hooks.alloc(s);
+#ifdef LZ4C_NO_STDLIB
+    return NULL;
+#else
+    return malloc(s);
+#endif
+}
 void *LZ4_calloc(size_t n, size_t s)
 {
     size_t total = n * s;
@@ -21,7 +31,10 @@ void *LZ4_calloc(size_t n, size_t s)
 }
 void LZ4_free(void *p)
 {
-    if (hooks.release) hooks.release(p); else free(p);
+    if (hooks.release) hooks.release(p);
+#ifndef LZ4C_NO_STDLIB
+    else free(p);
+#endif
 }
 
 void lz4c_set_allocator(const lz4c_allocator *a)

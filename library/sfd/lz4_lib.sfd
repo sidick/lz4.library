@@ -1,0 +1,99 @@
+==id $VER: lz4_lib.sfd 11.0 (22.12.2026)
+==base _LZ4Base
+==basetype struct Library *
+==libname lz4.library
+==bias 30
+==include <exec/libraries.h>
+==include <lz4.h>
+==include <lz4hc.h>
+==include <lz4frame.h>
+==public
+==version 11
+* The vector order is frozen at first release; after that, only append.
+* Names and types follow upstream LZ4. Registers go in argument order: pointers
+* in a0-a3, then integers and any further pointers in d0-d7. a4 and a5 are never
+* used, so a caller's small-data base and frame pointer are safe.
+*
+* Block calls
+int LZ4_versionNumber(void)()
+const char * LZ4_versionString(void)()
+int LZ4_compressBound(int inputSize)(d0)
+int LZ4_compress_default(const char * src, char * dst, int srcSize, int dstCapacity)(a0,a1,d0,d1)
+int LZ4_compress_fast(const char * src, char * dst, int srcSize, int dstCapacity, int acceleration)(a0,a1,d0,d1,d2)
+int LZ4_sizeofState(void)()
+int LZ4_compress_fast_extState(void * state, const char * src, char * dst, int srcSize, int dstCapacity, int acceleration)(a0,a1,a2,d0,d1,d2)
+int LZ4_compress_destSize(const char * src, char * dst, int * srcSizePtr, int targetDstSize)(a0,a1,a2,d0)
+int LZ4_decompress_safe(const char * src, char * dst, int compressedSize, int dstCapacity)(a0,a1,d0,d1)
+int LZ4_decompress_safe_partial(const char * src, char * dst, int srcSize, int targetOutputSize, int dstCapacity)(a0,a1,d0,d1,d2)
+int LZ4_decompress_safe_usingDict(const char * src, char * dst, int srcSize, int dstCapacity, const char * dictStart, int dictSize)(a0,a1,d0,d1,a2,d2)
+int LZ4_decompress_safe_partial_usingDict(const char * src, char * dst, int compressedSize, int targetOutputSize, int maxOutputSize, const char * dictStart, int dictSize)(a0,a1,d0,d1,d2,a2,d3)
+* Block streaming
+LZ4_stream_t * LZ4_createStream(void)()
+int LZ4_freeStream(LZ4_stream_t * streamPtr)(a0)
+LZ4_stream_t * LZ4_initStream(void * stateBuffer, size_t size)(a0,d0)
+void LZ4_resetStream_fast(LZ4_stream_t * streamPtr)(a0)
+int LZ4_loadDict(LZ4_stream_t * streamPtr, const char * dictionary, int dictSize)(a0,a1,d0)
+int LZ4_loadDictSlow(LZ4_stream_t * streamPtr, const char * dictionary, int dictSize)(a0,a1,d0)
+void LZ4_attach_dictionary(LZ4_stream_t * workingStream, const LZ4_stream_t * dictionaryStream)(a0,a1)
+int LZ4_compress_fast_continue(LZ4_stream_t * streamPtr, const char * src, char * dst, int srcSize, int dstCapacity, int acceleration)(a0,a1,a2,d0,d1,d2)
+int LZ4_saveDict(LZ4_stream_t * streamPtr, char * safeBuffer, int maxDictSize)(a0,a1,d0)
+LZ4_streamDecode_t * LZ4_createStreamDecode(void)()
+int LZ4_freeStreamDecode(LZ4_streamDecode_t * LZ4_stream)(a0)
+int LZ4_setStreamDecode(LZ4_streamDecode_t * LZ4_streamDecode, const char * dictionary, int dictSize)(a0,a1,d0)
+int LZ4_decoderRingBufferSize(int maxBlockSize)(d0)
+int LZ4_decompress_safe_continue(LZ4_streamDecode_t * LZ4_streamDecode, const char * src, char * dst, int srcSize, int dstCapacity)(a0,a1,a2,d0,d1)
+* High compression
+int LZ4_compress_HC(const char * src, char * dst, int srcSize, int dstCapacity, int compressionLevel)(a0,a1,d0,d1,d2)
+int LZ4_sizeofStateHC(void)()
+int LZ4_compress_HC_extStateHC(void * stateHC, const char * src, char * dst, int srcSize, int maxDstSize, int compressionLevel)(a0,a1,a2,d0,d1,d2)
+int LZ4_compress_HC_destSize(void * stateHC, const char * src, char * dst, int * srcSizePtr, int targetDstSize, int compressionLevel)(a0,a1,a2,a3,d0,d1)
+LZ4_streamHC_t * LZ4_createStreamHC(void)()
+int LZ4_freeStreamHC(LZ4_streamHC_t * streamHCPtr)(a0)
+LZ4_streamHC_t * LZ4_initStreamHC(void * buffer, size_t size)(a0,d0)
+void LZ4_resetStreamHC_fast(LZ4_streamHC_t * streamHCPtr, int compressionLevel)(a0,d0)
+int LZ4_loadDictHC(LZ4_streamHC_t * streamHCPtr, const char * dictionary, int dictSize)(a0,a1,d0)
+void LZ4_attach_HC_dictionary(LZ4_streamHC_t * working_stream, const LZ4_streamHC_t * dictionary_stream)(a0,a1)
+int LZ4_compress_HC_continue(LZ4_streamHC_t * streamHCPtr, const char * src, char * dst, int srcSize, int maxDstSize)(a0,a1,a2,d0,d1)
+int LZ4_compress_HC_continue_destSize(LZ4_streamHC_t * LZ4_streamHCPtr, const char * src, char * dst, int * srcSizePtr, int targetDstSize)(a0,a1,a2,a3,d0)
+int LZ4_saveDictHC(LZ4_streamHC_t * streamHCPtr, char * safeBuffer, int maxDictSize)(a0,a1,d0)
+* Frame calls
+unsigned LZ4F_isError(LZ4F_errorCode_t code)(d0)
+const char * LZ4F_getErrorName(LZ4F_errorCode_t code)(d0)
+unsigned LZ4F_getVersion(void)()
+int LZ4F_compressionLevel_max(void)()
+size_t LZ4F_compressFrameBound(size_t srcSize, const LZ4F_preferences_t * preferencesPtr)(d0,a0)
+size_t LZ4F_compressFrame(void * dstBuffer, size_t dstCapacity, const void * srcBuffer, size_t srcSize, const LZ4F_preferences_t * preferencesPtr)(a0,d0,a1,d1,a2)
+LZ4F_errorCode_t LZ4F_createCompressionContext(LZ4F_cctx ** cctxPtr, unsigned version)(a0,d0)
+LZ4F_errorCode_t LZ4F_freeCompressionContext(LZ4F_cctx * cctx)(a0)
+size_t LZ4F_compressBegin(LZ4F_cctx * cctx, void * dstBuffer, size_t dstCapacity, const LZ4F_preferences_t * prefsPtr)(a0,a1,d0,a2)
+size_t LZ4F_compressBound(size_t srcSize, const LZ4F_preferences_t * prefsPtr)(d0,a0)
+size_t LZ4F_compressUpdate(LZ4F_cctx * cctx, void * dstBuffer, size_t dstCapacity, const void * srcBuffer, size_t srcSize, const LZ4F_compressOptions_t * cOptPtr)(a0,a1,d0,a2,d1,a3)
+size_t LZ4F_flush(LZ4F_cctx * cctx, void * dstBuffer, size_t dstCapacity, const LZ4F_compressOptions_t * cOptPtr)(a0,a1,d0,a2)
+size_t LZ4F_compressEnd(LZ4F_cctx * cctx, void * dstBuffer, size_t dstCapacity, const LZ4F_compressOptions_t * cOptPtr)(a0,a1,d0,a2)
+LZ4F_errorCode_t LZ4F_createDecompressionContext(LZ4F_dctx ** dctxPtr, unsigned version)(a0,d0)
+LZ4F_errorCode_t LZ4F_freeDecompressionContext(LZ4F_dctx * dctx)(a0)
+void LZ4F_resetDecompressionContext(LZ4F_dctx * dctx)(a0)
+size_t LZ4F_headerSize(const void * src, size_t srcSize)(a0,d0)
+size_t LZ4F_getFrameInfo(LZ4F_dctx * dctx, LZ4F_frameInfo_t * frameInfoPtr, const void * srcBuffer, size_t * srcSizePtr)(a0,a1,a2,a3)
+size_t LZ4F_decompress(LZ4F_dctx * dctx, void * dstBuffer, size_t * dstSizePtr, const void * srcBuffer, size_t * srcSizePtr, const LZ4F_decompressOptions_t * dOptPtr)(a0,a1,a2,a3,d0,d1)
+* Frame dictionaries
+size_t LZ4F_compressBegin_usingDict(LZ4F_cctx * cctx, void * dstBuffer, size_t dstCapacity, const void * dictBuffer, size_t dictSize, const LZ4F_preferences_t * prefsPtr)(a0,a1,d0,a2,d1,a3)
+size_t LZ4F_decompress_usingDict(LZ4F_dctx * dctxPtr, void * dstBuffer, size_t * dstSizePtr, const void * srcBuffer, size_t * srcSizePtr, const void * dict, size_t dictSize, const LZ4F_decompressOptions_t * decompressOptionsPtr)(a0,a1,a2,a3,d0,d1,d2,d3)
+LZ4F_CDict * LZ4F_createCDict(const void * dictBuffer, size_t dictSize)(a0,d0)
+void LZ4F_freeCDict(LZ4F_CDict * CDict)(a0)
+size_t LZ4F_compressFrame_usingCDict(LZ4F_cctx * cctx, void * dst, size_t dstCapacity, const void * src, size_t srcSize, const LZ4F_CDict * cdict, const LZ4F_preferences_t * preferencesPtr)(a0,a1,d0,a2,d1,a3,d2)
+size_t LZ4F_compressBegin_usingCDict(LZ4F_cctx * cctx, void * dstBuffer, size_t dstCapacity, const LZ4F_CDict * cdict, const LZ4F_preferences_t * prefsPtr)(a0,a1,d0,a2,a3)
+* Old names, for source compatibility with the AmigaOS 4 lz4.library (r123).
+* LZ4_decompress_fast is not safe on untrusted input.
+int LZ4_compress(const char * source, char * dest, int sourceSize)(a0,a1,d0)
+int LZ4_compress_limitedOutput(const char * source, char * dest, int sourceSize, int maxOutputSize)(a0,a1,d0,d1)
+int LZ4_decompress_fast(const char * source, char * dest, int originalSize)(a0,a1,d0)
+int LZ4_compressHC(const char * source, char * dest, int inputSize)(a0,a1,d0)
+int LZ4_compressHC_limitedOutput(const char * source, char * dest, int inputSize, int maxOutputSize)(a0,a1,d0,d1)
+int LZ4_compressHC2(const char * source, char * dest, int inputSize, int compressionLevel)(a0,a1,d0,d1)
+int LZ4_compressHC2_limitedOutput(const char * source, char * dest, int inputSize, int maxOutputSize, int compressionLevel)(a0,a1,d0,d1,d2)
+int LZ4_compressHC_withStateHC(void * state, const char * source, char * dest, int inputSize)(a0,a1,a2,d0)
+int LZ4_compressHC_limitedOutput_withStateHC(void * state, const char * source, char * dest, int inputSize, int maxOutputSize)(a0,a1,a2,d0,d1)
+int LZ4_compressHC2_withStateHC(void * state, const char * source, char * dest, int inputSize, int compressionLevel)(a0,a1,a2,d0,d1)
+int LZ4_compressHC2_limitedOutput_withStateHC(void * state, const char * source, char * dest, int inputSize, int maxOutputSize, int compressionLevel)(a0,a1,a2,d0,d1,d2)
+==end
