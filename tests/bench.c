@@ -1,6 +1,8 @@
 /* Times lz4.library at the settings the XPK packer uses. It runs on emulated
  * and real Amigas (Kickstart 2.0 up):
- *   bench [LIBRARY]     default lz4.library; needs bench.dat beside it
+ *   bench [LIBRARY] [CACHES]   default lz4.library; needs bench.dat beside it
+ * With CACHES it turns the CPU's caches on for the run, for a machine started
+ * without SetPatch. It otherwise leaves them as they are.
  * tools/bench.py makes bench.dat and runs this under Copperline. Lines that
  * start with "#" describe the machine, the others are
  *   name, bytes in, bytes out, pack ticks, unpack ticks (E-clock) */
@@ -38,6 +40,32 @@ static unsigned long long now(ULONG *rate)
     return (unsigned long long)e.ev_hi << 32 | e.ev_lo;
 }
 
+/* movec cacr,d0; rte. Supervisor() calls it. The bits differ between CPUs. */
+static const UWORD read_cacr[] = { 0x4E7A, 0x0002, 0x4E73 };
+
+/* Whether the CPU's own library is there, and the data cache in copyback mode:
+ * on a 68040 or 68060 the speeds depend on both. The cache can still be
+ * write-through for some addresses, if the MMU tables say so. */
+static void say_cpu(void)
+{
+    static const char *const names[] = { "68060.library", "68040.library", "mmu.library" };
+    ULONG cacr = CacheControl(0, 0), i;
+    if (SysBase->AttnFlags & AFF_68020)
+        say("# CACR register %08lx\n", Supervisor((ULONG (*)())(ULONG)read_cacr));
+    say("# data cache %s, copyback %s\n", (LONG)(cacr & CACRF_EnableD ? "on" : "off"),
+        (LONG)(cacr & CACRF_CopyBack ? "on" : "off"));
+    for (i = 0; i < sizeof names / sizeof *names; i++) {
+        struct Library *lib;
+        LONG version = 0, revision = 0;
+        Forbid();
+        lib = (struct Library *)FindName(&SysBase->LibList, (CONST_STRPTR)names[i]);
+        if (lib) { version = lib->lib_Version; revision = lib->lib_Revision; }
+        Permit();
+        if (lib) say("# %s %ld.%ld is loaded\n", (LONG)names[i], version, revision);
+        else say("# %s is not loaded\n", (LONG)names[i]);
+    }
+}
+
 int main(int argc, char **argv)
 {
     static struct timerequest req;
@@ -46,6 +74,7 @@ int main(int argc, char **argv)
     unsigned long long t0, t1, t2;
     char *src, *dst, *back, *st;
     int rc = 20;
+    ULONG caches = CACRF_EnableI | CACRF_EnableD | CACRF_IBE | CACRF_DBE | CACRF_CopyBack, before = 0;
     BPTR f;
 
     LZ4Base = OpenLibrary((CONST_STRPTR)(argc > 1 ? argv[1] : "lz4.library"), 1);
@@ -59,6 +88,7 @@ int main(int argc, char **argv)
     dst = AllocMem(cap, MEMF_PUBLIC);
     st = AllocMem(state, MEMF_PUBLIC);
     f = Open((CONST_STRPTR)"bench.dat", MODE_OLDFILE);
+    if (argc > 2) before = CacheControl(caches, caches);
     if (!src || !back || !dst || !st) say("not enough memory\n", 0);
     else if (!f) say("cannot open bench.dat\n", 0);
     else {
@@ -67,6 +97,7 @@ int main(int argc, char **argv)
         say("# exec %ld.%ld attn %04lx cacr %08lx eclock %ld\n",
             SysBase->LibNode.lib_Version, SysBase->LibNode.lib_Revision,
             SysBase->AttnFlags, CacheControl(0, 0), rate);
+        say_cpu();
         say("# memory: data %s at %08lx, state at %08lx, library at %08lx\n",
             (LONG)(TypeOfMem(src) & MEMF_CHIP ? "chip" : "fast"),
             (LONG)src, (LONG)st, (LONG)LZ4Base);
@@ -103,6 +134,7 @@ int main(int argc, char **argv)
             say("%s %lu %lu %lu %lu\n", (LONG)sets[i].name, sum[i].in, sum[i].out,
                 sum[i].pack, sum[i].unpack);
     }
+    if (argc > 2) CacheControl(before, caches);
     if (f) Close(f);
     if (st) FreeMem(st, state);
     if (dst) FreeMem(dst, cap);

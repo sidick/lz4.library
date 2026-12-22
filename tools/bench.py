@@ -69,7 +69,9 @@ def run(out, name, build):
     shutil.copy(f'{ROOT}/build/amiga-{build}/lz4.library', d)
     shutil.copy(f'{out}/bench.dat', d)
     if emulator == C:
-        cmd = [C, '--factory', *args.split(), '--run', f'{d}/bench', '--run-args', '>out.txt',
+        # AROS leaves the data cache of a 68030 and up off; SetPatch would turn it on.
+        cmd = [C, '--factory', *args.split(), '--run', f'{d}/bench',
+               '--run-args', '>out.txt lz4.library caches',
                '--exit-on-return', '--noaudio']
         with open(f'{d}/log.txt', 'w') as log:
             code = subprocess.run(cmd, stdout=log, stderr=log, cwd=d).returncode
@@ -80,6 +82,8 @@ def run(out, name, build):
     text = open(f'{d}/out.txt', encoding='latin-1').read()
     if code or 'WRONG' in text:
         raise RuntimeError(f'{name}-{build}: exit {code}: {text}')
+    if name[0] == '0' and 'data cache on' not in text:
+        raise RuntimeError(f'{name}-{build}: the data cache is off')
     rate = int(re.search(r'eclock (\d+)', text)[1])
     rows = re.findall(r'^(\w+) (\d+) (\d+) (\d+) (\d+)$', text, re.M)
     result = {}

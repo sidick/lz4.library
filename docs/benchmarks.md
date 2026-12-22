@@ -15,25 +15,25 @@ modes; "Unpack" is for data packed at hc3 (the others differ little).
 | A1200, 68EC020 14 MHz, chip RAM only | 68000 | 47 | 34 | 8.8 | 7.6 | 4.7 | 2.8 | 146 |
 | | 68020 | 64 | 47 | 13 | 9.9 | 6.5 | 3.6 | 274 |
 | A1200, 68EC020 14 MHz, 8 MB fast | 68000 | 78 | 57 | 13 | 12 | 7.2 | 4.2 | 259 |
-| | 68020 | 95 | 70 | 18 | 14 | 9.1 | 4.9 | 346 |
-| A3000, 68030 25 MHz | 68000 | 128 | 94 | 22 | 20 | 13 | 7.3 | 393 |
-| | 68020 | 162 | 119 | 32 | 25 | 16 | 8.6 | 571 |
-| A3000, 68030 50 MHz | 68000 | 146 | 108 | 28 | 23 | 14 | 8.8 | 444 |
-| | 68020 | 203 | 150 | 41 | 31 | 20 | 11 | 714 |
-| A4000, 68040 25 MHz | 68000 | 211 | 157 | 44 | 34 | 21 | 14 | 520 |
-| | 68020 | 339 | 252 | 87 | 52 | 36 | 20 | 994 |
-| A4000, 68060 50 MHz | 68000 | 241 | 181 | 66 | 41 | 26 | 16 | 560 |
-| | 68020 | 495 | 370 | 126 | 70 | 48 | 25 | 1163 |
+| | 68020 | 95 | 70 | 19 | 14 | 9.1 | 4.9 | 347 |
+| A3000, 68030 25 MHz | 68000 | 141 | 104 | 23 | 22 | 14 | 7.7 | 461 |
+| | 68020 | 166 | 121 | 33 | 26 | 17 | 8.8 | 613 |
+| A3000, 68030 50 MHz | 68000 | 174 | 128 | 31 | 27 | 17 | 10 | 612 |
+| | 68020 | 232 | 171 | 47 | 36 | 24 | 13 | 804 |
+| A4000, 68040 25 MHz | 68000 | 336 | 247 | 57 | 47 | 30 | 20 | 942 |
+| | 68020 | 483 | 359 | 118 | 73 | 52 | 28 | 1334 |
+| A4000, 68060 50 MHz | 68000 | 427 | 316 | 107 | 63 | 41 | 27 | 1100 |
+| | 68020 | 936 | 708 | 219 | 123 | 93 | 47 | 1730 |
 | Space saved | | 42.9% | 50.7% | 57.5% | 60.7% | 62.0% | 62.5% | |
 
 ## volamos, with the memory times of real cards
 
 | Machine | Build | fast 8 | fast | hc2 | hc3 | hc5 | hc10 | Unpack |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| 68040 25 MHz, A3640 | 68000 | 395 | 290 | 60 | 51 | 35 | 20 | 1172 |
-| | 68020 | 404 | 295 | 81 | 59 | 39 | 21 | 1407 |
-| 68060 50 MHz, BFG9060 | 68000 | 1190 | 882 | 249 | 199 | 125 | 75 | 3926 |
-| | 68020 | 1684 | 1271 | 414 | 278 | 181 | 88 | 4915 |
+| 68040 25 MHz, A3640 | 68000 | 394 | 289 | 60 | 51 | 35 | 20 | 1171 |
+| | 68020 | 404 | 295 | 81 | 59 | 39 | 21 | 1408 |
+| 68060 50 MHz, BFG9060 | 68000 | 1190 | 881 | 249 | 199 | 125 | 75 | 3925 |
+| | 68020 | 1683 | 1272 | 414 | 278 | 181 | 88 | 4917 |
 
 ## How far to trust them
 
@@ -41,13 +41,17 @@ modes; "Unpack" is for data packed at hc3 (the others differ little).
   vectors and a real A1200, so they should be the closest.
 - **68030:** Copperline uses the 68020's tables and is close to a real 25 MHz
   board in its own tests. The 50 MHz machine is not a real configuration.
-- **68040:** the two emulators are within about 45% of each other for the 68020
-  build, but up to 2.3 times apart for the 68000 build.
-- **68060:** they are 3 to 7 times apart. They model caches and memory very
-  differently, and LZ4 is mostly memory access. Only a real 68060 can settle it.
+- **68040:** the two emulators are within a factor of 1.5 of each other.
+- **68060:** volamos is 1.8 to 3.6 times faster than Copperline. They model
+  caches and memory differently, which may be why. Only a real 68060 can settle
+  it.
+
+The CPU's caches are on in every run, as they are after `SetPatch`. The first
+version of this page had the data cache off for the 68030, 68040 and 68060 under
+Copperline, and so gave speeds that were too low.
 
 The emulated machines run Copperline's own AROS ROM. An A1200 with 8 MB fast RAM
-and Kickstart 3.2 gave results within 2% of it.
+and Kickstart 3.2 gave results within 2% of it (68020 build).
 
 ## Running them
 
@@ -57,4 +61,6 @@ and Kickstart 3.2 gave results within 2% of it.
 
 On a real Amiga, put `bench`, `bench.dat` and `lz4.library` from one of the
 directories in `build/bench` together and run `bench`. It needs Kickstart 2.0
-and about 700 KB of free memory.
+and about 700 KB of free memory. On a 68040 or 68060, run it after `SetPatch`: it
+also reports whether `68040.library` or `68060.library` is loaded and whether the
+data cache is in copyback mode, which the speeds depend on.
