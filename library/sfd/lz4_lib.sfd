@@ -1,4 +1,4 @@
-==id $VER: lz4_lib.sfd 11.0 (22.12.2026)
+==id $VER: lz4_lib.sfd 1.0 (22.12.2026)
 ==base _LZ4Base
 ==basetype struct Library *
 ==libname lz4.library
@@ -8,8 +8,9 @@
 ==include <lz4hc.h>
 ==include <lz4frame.h>
 ==public
-==version 11
-* The vector order is frozen at first release; after that, only append.
+==version 1
+* The vector order is frozen at first release; after that, only append,
+* under a new ==version that matches LIB_VERSION in library/version.h.
 * Names and types follow upstream LZ4. Registers go in argument order: pointers
 * in a0-a3, then integers and any further pointers in d0-d7. a4 and a5 are never
 * used, so a caller's small-data base and frame pointer are safe.
