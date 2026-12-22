@@ -47,7 +47,8 @@ $(GEN)/inline/lz4.h:      MODE = macros
 $(GEN)/proto/lz4.h:       MODE = proto
 $(GENERATED): $(SFD) Makefile.amiga
 	@mkdir -p $(@D)
-	$(SFDC) --mode=$(MODE) -o $@ $<
+	$(SFDC) --mode=$(MODE) -o $@.tmp $<
+	@sed 's/^\*\*       All Rights Reserved$$/**   BSD 2-Clause License: see LICENSE/' $@.tmp > $@; rm $@.tmp
 
 # xxhash.c has a malloc() of its own; nothing calls it, but it would link newlib's.
 $(B)/xxhash.o: DEFS += -Dmalloc=LZ4_malloc -Dfree=LZ4_free
@@ -148,6 +149,7 @@ dist:
 	    $(AMIGA)/bin/m68k-amigaos-strip -o $(DIST)/Libs-$$cpu/$$lib build/amiga-$$cpu/$$lib || exit 1; done; done
 	cp upstream/lz4.h upstream/lz4hc.h upstream/lz4frame.h $(INC)/
 	for h in clib/lz4_protos.h inline/lz4.h proto/lz4.h; do cp $(GEN)/$$h $(INC)/$$h || exit 1; done
+	! grep -rE 'Amiga, Inc|All Rights Reserved' $(INC)/clib $(INC)/inline $(INC)/proto
 	cp $(SFD) $(DIST)/Developer/sfd/
 	cp $(GEN)/lz4.doc $(DIST)/Developer/autodocs/
 	cp docs/benchmarks.md $(DIST)/Docs/

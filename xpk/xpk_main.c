@@ -36,7 +36,7 @@ static const char verTag[] __attribute__((used)) = "$VER: " SUB_IDSTRING;
  * Ratios are for the Canterbury corpus. */
 #define FAST_MEM sizeof(LZ4_stream_t)
 #define HC_MEM   sizeof(LZ4_streamHC_t)
-#define OPT_MEM  (HC_MEM + 65584UL)  /* lz4.library allocates this for level 10 */
+#define OPT_MEM  (HC_MEM + 65584UL)  /* level 10 has a workspace as well */
 #define CHUNK_K  128
 
 static const struct ModeSetting { UBYTE hc, level; } settings[] = {
@@ -73,14 +73,16 @@ static const struct XpkInfo info = {
 
 static const struct XpkInfo *PackerInfo(void) { return &info; }
 
-/* xsp_Sub[]: the compression state, its size, and the setting it is for. */
+/* xsp_Sub[]: the compression state, its size (0: lz4.library allocated it), and
+ * the setting it is for. */
 #define STATE(p)   ((void *)(p)->xsp_Sub[0])
 #define SIZE(p)    ((p)->xsp_Sub[1])
 #define SETTING(p) ((p)->xsp_Sub[2])
 
 static void PackFree(struct XpkSubParams *p __asm("a0"))
 {
-    if (STATE(p)) FreeMem(STATE(p), SIZE(p));
+    if (STATE(p) && SIZE(p)) FreeMem(STATE(p), SIZE(p));
+    else if (STATE(p)) LZ4_freeStreamHC(STATE(p));
     p->xsp_Sub[0] = 0;
 }
 
@@ -90,39 +92,58 @@ static LONG PackReset(struct XpkSubParams *p __asm("a0"))
     return XPKERR_OK;
 }
 
-static LONG allocState(struct XpkSubParams *p, ULONG n)
+/* All the memory for packing is allocated here, once. For level 10 that takes a
+ * stream: LZ4_compress_HC_extStateHC() would allocate a workspace for each chunk,
+ * and its result does not tell a failure of that from data that does not pack.
+ * The price is that the 320 KB must be in one piece. */
+static int allocState(struct XpkSubParams *p, ULONG n)
 {
     SETTING(p) = n;
-    SIZE(p) = settings[n].hc ? LZ4_sizeofStateHC() : LZ4_sizeofState();
-    p->xsp_Sub[0] = (ULONG)AllocMem(SIZE(p), MEMF_PUBLIC);
-    return STATE(p) ? XPKERR_OK : XPKERR_NOMEM;
+    if (settings[n].level >= 10) {
+        SIZE(p) = 0;
+        p->xsp_Sub[0] = (ULONG)LZ4_createStreamHC();
+    } else {
+        SIZE(p) = settings[n].hc ? LZ4_sizeofStateHC() : LZ4_sizeofState();
+        p->xsp_Sub[0] = (ULONG)AllocMem(SIZE(p), MEMF_PUBLIC);
+    }
+    return STATE(p) != NULL;
+}
+
+static int compress(struct XpkSubParams *p, ULONG cap)
+{
+    const struct ModeSetting *s = &settings[SETTING(p)];
+    if (!SIZE(p)) {
+        LZ4_resetStreamHC_fast(STATE(p), s->level);
+        return LZ4_compress_HC_continue(STATE(p), p->xsp_InBuf, p->xsp_OutBuf, p->xsp_InLen, cap);
+    }
+    if (s->hc)
+        return LZ4_compress_HC_extStateHC(STATE(p), p->xsp_InBuf, p->xsp_OutBuf,
+                                          p->xsp_InLen, cap, s->level);
+    return LZ4_compress_fast_extState(STATE(p), p->xsp_InBuf, p->xsp_OutBuf,
+                                      p->xsp_InLen, cap, s->level);
 }
 
 static LONG PackChunk(struct XpkSubParams *p __asm("a0"))
 {
-    const struct ModeSetting *s;
     ULONG cap;
     int len;
 
     if (!STATE(p)) {
         ULONG n = 0;
         while (n < sizeof modes / sizeof *modes - 1 && p->xsp_Mode > modes[n].xm_Upto) n++;
-        if (allocState(p, n) != XPKERR_OK &&
-            !((p->xsp_Flags & XSF_STEPDOWN) && settings[n].hc && allocState(p, 1) == XPKERR_OK))
-            return XPKERR_NOMEM;
+        if (!allocState(p, n)) {
+            /* Stepping down: level 5 needs less than level 10, and fast far less. */
+            if (!(p->xsp_Flags & XSF_STEPDOWN) || !settings[n].hc) return XPKERR_NOMEM;
+            if (!(settings[n].level >= 10 && allocState(p, n - 1)) && !allocState(p, 1))
+                return XPKERR_NOMEM;
+        }
     }
     /* A result no smaller than the input is no use: XPK stores that chunk. */
     if (p->xsp_InLen < 2 || p->xsp_InLen > info.xi_MaxPkInChunk) return XPKERR_EXPANSION;
     cap = p->xsp_InLen - 1;
     if (cap > p->xsp_OutBufLen) cap = p->xsp_OutBufLen;
 
-    s = &settings[SETTING(p)];
-    if (s->hc)
-        len = LZ4_compress_HC_extStateHC(STATE(p), p->xsp_InBuf, p->xsp_OutBuf,
-                                         p->xsp_InLen, cap, s->level);
-    else
-        len = LZ4_compress_fast_extState(STATE(p), p->xsp_InBuf, p->xsp_OutBuf,
-                                         p->xsp_InLen, cap, s->level);
+    len = compress(p, cap);
     if (len <= 0) return XPKERR_EXPANSION;
     p->xsp_OutLen = len;
     return XPKERR_OK;

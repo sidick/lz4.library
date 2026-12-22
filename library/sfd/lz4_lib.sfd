@@ -1,4 +1,5 @@
-==id $VER: lz4_lib.sfd 1.0 (22.12.2026)
+==id $Id: lz4_lib.sfd 1.1 2026/12/22 $
+==copyright Copyright (c) 2026 Simon Dick
 ==base _LZ4Base
 ==basetype struct Library *
 ==libname lz4.library

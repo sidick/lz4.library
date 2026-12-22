@@ -141,30 +141,43 @@ static void test_corrupt(void)
     CHECK(unpack(plen, FALSE, &len) == XPKERR_OK && len == 20000);
 }
 
-/* Too little memory for the HC tables: an error, or the fast mode if allowed. */
-static void test_memory(void)
+/* Pack with only "room" bytes free, in one piece. */
+static LONG pack_tight(ULONG room, ULONG mode, BOOL stepdown, ULONG *plen)
 {
     struct Hog { struct Hog *next; ULONG size; } *hogs = NULL, *h;
-    ULONG size, plen1, plen2, len;
-    LONG err1, err2, err3;
-    APTR spare = AllocMem(120000, MEMF_PUBLIC);
+    ULONG size;
+    LONG err;
+    APTR spare = AllocMem(room, MEMF_PUBLIC);
+    if (!spare) return XPKERR_UNKNOWN;
     for (size = 1UL << 24; size >= 1024; size >>= 1)
         while ((h = AllocMem(size, MEMF_PUBLIC))) {
             h->next = hogs;
             h->size = size;
             hogs = h;
         }
-    FreeMem(spare, 120000);
-    err1 = pack(20000, 100, 4096, FALSE, &plen1);
-    err2 = pack(20000, 100, 4096, TRUE, &plen2);
-    err3 = err2 == XPKERR_OK ? unpack(plen2, FALSE, &len) : err2;
+    FreeMem(spare, room);
+    err = pack(20000, mode, 4096, stepdown, plen);
     while ((h = hogs)) {
         hogs = h->next;
         FreeMem(h, h->size);
     }
-    CHECK(spare != NULL);
-    CHECK(err1 == XPKERR_NOMEM);
-    CHECK(err2 == XPKERR_OK && err3 == XPKERR_OK && !memcmp(src, out, 20000));
+    return err;
+}
+
+/* Too little memory for the HC tables, or for what level 10 needs besides: an
+ * error, or a faster setting if allowed. Never quietly stored. */
+static void test_memory(void)
+{
+    ULONG room, plen, len, full;
+    LONG err;
+    CHECK(pack(20000, 100, 4096, FALSE, &full) == XPKERR_OK);
+    CHECK(pack_tight(120000, 100, FALSE, &plen) == XPKERR_NOMEM);
+    for (room = 120000; room <= 400000; room += 20000) {
+        err = pack_tight(room, 100, FALSE, &plen);
+        CHECK(err == XPKERR_NOMEM || (err == XPKERR_OK && plen == full));
+        CHECK(pack_tight(room, 100, TRUE, &plen) == XPKERR_OK && plen >= full && plen < 10000);
+        CHECK(unpack(plen, FALSE, &len) == XPKERR_OK && len == 20000 && !memcmp(src, out, len));
+    }
 }
 
 int main(int argc, char **argv)

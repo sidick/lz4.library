@@ -38,6 +38,11 @@ Using it from XPK
     80-94   high compression, level 5
     95-100  high compression, level 10
 
+  Packing needs about 320 KB of free memory in one piece for modes 95 to 100,
+  256 KB for modes 40 to 94, and 16 KB below that, besides XPK's own buffers.
+  With less, XPK reports that there is not enough memory, or packs with a
+  faster setting if the program allows that.
+
   The speeds XPK programs show for these modes are estimates for a 50 MHz 68060
   from an emulator. Take them as a guide to how the modes compare.
 
