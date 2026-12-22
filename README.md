@@ -3,7 +3,9 @@
 [LZ4](https://lz4.org) 1.11.1 as a shared library for classic AmigaOS (68000 and
 up), with `xpkLZ04.library`, an XPK packer that uses it.
 
-Not released yet. All testing so far is in emulators,
+Download it from the
+[releases page](https://github.com/sidick/lz4.library/releases). All testing so
+far is in emulators,
 [volamos](https://github.com/sidick/volamos) and Copperline: **it has not run on a
 real Amiga**. `release/README.txt` says what was tested.
 
