@@ -1,0 +1,4 @@
+# Made by tools/make_corpus.py. README.md says where each file is from.
+block foreign/apple-text.blk corpus/text.bin
+block foreign/apple-mixed.blk corpus/mixed.bin
+block foreign/apple-zeros.blk corpus/zeros.bin

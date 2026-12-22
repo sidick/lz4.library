@@ -1,0 +1,70 @@
+# Made by tools/make_corpus.py. README.md describes the lines.
+plain corpus/empty.bin 0 00000000
+plain corpus/one.bin 1 d3d99e8b
+plain corpus/short.bin 24 6d2791fd
+plain corpus/zeros.bin 70000 a6a9c8dc
+plain corpus/noise.bin 3000 3a2fe7a5
+plain corpus/text.bin 40000 1fb431e3
+plain corpus/mixed.bin 109000 f4b52c8a
+block corpus/short-1.blk corpus/short.bin
+block corpus/short-12.blk corpus/short.bin
+block corpus/zeros-1.blk corpus/zeros.bin
+block corpus/zeros-12.blk corpus/zeros.bin
+block corpus/text-1.blk corpus/text.bin
+block corpus/text-12.blk corpus/text.bin
+block corpus/mixed-1.blk corpus/mixed.bin
+block corpus/mixed-12.blk corpus/mixed.bin
+block corpus/empty.blk corpus/empty.bin
+block corpus/one.blk corpus/one.bin
+block corpus/noise-stored.blk corpus/noise.bin
+plain corpus/overlap.bin 739 58002e49
+block corpus/overlap.blk corpus/overlap.bin
+plain corpus/lengths.bin 3845 dc7d8f56
+block corpus/lengths.blk corpus/lengths.bin
+plain corpus/far.bin 65588 44212479
+block corpus/far.blk corpus/far.bin
+badblock corpus/bad-nothing.blk 100
+badblock corpus/bad-offset-before-start.blk 100
+badblock corpus/bad-offset-65535.blk 100
+badblock corpus/bad-literals-missing.blk 100
+badblock corpus/bad-literal-length-endless.blk 1000
+badblock corpus/bad-literal-length-huge.blk 100000
+badblock corpus/bad-match-length-endless.blk 1000
+badblock corpus/bad-match-length-huge.blk 1000
+badblock corpus/bad-offset-half.blk 100
+badblock corpus/bad-ends-with-match.blk 25
+badblock corpus/bad-more-after-end.blk 30
+badblock corpus/bad-output-full.blk 29
+frame corpus/empty.lz4 corpus/empty.bin
+frame corpus/one.lz4 corpus/one.bin
+frame corpus/noise.lz4 corpus/noise.bin
+frame corpus/mixed-b4.lz4 corpus/mixed.bin
+frame corpus/mixed-linked.lz4 corpus/mixed.bin
+frame corpus/mixed-b1000.lz4 corpus/mixed.bin
+frame corpus/text-nocrc.lz4 corpus/text.bin
+frame corpus/text-skippable.lz4 corpus/text.bin
+badframe corpus/bad-magic.lz4 80000
+badframe corpus/bad-header-check.lz4 80000
+badframe corpus/bad-version.lz4 80000
+badframe corpus/bad-reserved-bit.lz4 80000
+badframe corpus/bad-block-size-code.lz4 80000
+badframe corpus/bad-content-size.lz4 80000
+badframe corpus/bad-block-too-big.lz4 80000
+badframe corpus/bad-block-check.lz4 80000
+badframe corpus/bad-block-data.lz4 80000
+badframe corpus/bad-content-check.lz4 80000
+badframe corpus/bad-cut-header.lz4 80000
+badframe corpus/bad-cut-block.lz4 80000
+badframe corpus/bad-cut-end.lz4 80000
+badframe corpus/bad-legacy.lz4 80000
+xpk corpus/mixed.xpk corpus/mixed.bin
+xpk corpus/mixed-chunks.xpk corpus/mixed.bin
+xpk corpus/noise.xpk corpus/noise.bin
+xpk corpus/text.xpk corpus/text.bin
+badxpk corpus/bad-file-header.xpk 40000 5
+badxpk corpus/bad-chunk-header.xpk 40000 5
+badxpk corpus/bad-data.xpk 40000 5
+badxpk corpus/bad-literal-length.xpk 40000 14
+badxpk corpus/bad-offset.xpk 40000 14
+<corpus/packed.txt
+<foreign/manifest.txt

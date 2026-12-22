@@ -1,0 +1,6 @@
+# Exact bytes matter in the test files.
+tests/corpus/*.bin -text
+tests/corpus/*.blk -text
+tests/corpus/*.lz4 -text
+tests/corpus/*.xpk -text
+tests/foreign/*.blk -text

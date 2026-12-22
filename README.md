@@ -38,6 +38,10 @@ checksum. Chunks are independent of each other.
 The Amiga build needs Docker, and `fetch-xpk.sh` needs `lha`. The libraries end
 up in `build/amiga-68000` and `build/amiga-68020`.
 
+Both test runs include the fixed files in `tests/corpus` (good and damaged blocks,
+frames and XPK files) and `tests/foreign` (data packed by other LZ4
+implementations).
+
 ## Speed
 
 See `docs/benchmarks.md`. The figures are from emulators so far.
