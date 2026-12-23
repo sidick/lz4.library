@@ -1,0 +1,30 @@
+# The portable core, for the host.
+option(SANITIZE "Check memory use and undefined behaviour" OFF)
+
+add_compile_options(-g -Wall -Wextra)
+if(SANITIZE)
+    set(sanitizers -fsanitize=address,undefined -fno-sanitize-recover=all)
+    add_compile_options(-O1 ${sanitizers})
+    add_link_options(${sanitizers})
+else()
+    add_compile_options(-O2)
+endif()
+set(options -DLZ4_HEAPMODE=1 -DLZ4F_HEAPMODE=1 -DLZ4_USER_MEMORY_FUNCTIONS=1)
+include_directories(${LZ4_INCLUDES})
+
+add_library(core OBJECT core/lz4core.c ${LZ4_SOURCES})
+target_compile_options(core PRIVATE ${options})
+add_executable(test_core tests/test_core.c)
+target_compile_options(test_core PRIVATE ${options})
+# host_client also exchanges files with the Amiga build in its tests.
+add_executable(host_client tests/test_library.c)
+target_compile_options(host_client PRIVATE ${options} -DLZ4_DISABLE_DEPRECATE_WARNINGS)
+add_executable(test_corpus tests/test_corpus.c)
+target_compile_options(test_corpus PRIVATE ${options})
+foreach(test host_client test_core test_corpus)
+    target_sources(${test} PRIVATE $<TARGET_OBJECTS:core>)
+endforeach()
+
+add_test(NAME core COMMAND test_core)
+add_test(NAME library COMMAND host_client)
+add_test(NAME corpus COMMAND test_corpus ${PROJECT_SOURCE_DIR}/tests/)

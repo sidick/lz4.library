@@ -55,8 +55,8 @@ and Kickstart 3.2 gave results within 2% of it (68020 build).
 
 ## Running them
 
-    tools/amiga-make CPU=68000 all
-    tools/amiga-make CPU=68020 all
+    tools/crosstools cmake --preset amiga
+    tools/crosstools cmake --build --preset amiga
     tools/bench.py
 
 On a real Amiga, put `bench`, `bench.dat` and `lz4.library` from one of the
