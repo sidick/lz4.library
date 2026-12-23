@@ -1,0 +1,65 @@
+name: aminet
+
+# Uploads the files of a published release to Aminet, as they are. Start it from the
+# Actions tab. The upload waits for approval by a reviewer of the "aminet"
+# environment (Settings, Environments). Without a reviewer there it does not run.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag of the published release, for example v1.1'
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency: aminet
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Is there a reviewer?
+        run: |
+          gh api "repos/$GH_REPO/environments/aminet" \
+            --jq '.protection_rules[] | select(.type == "required_reviewers") | .type' | grep -x required_reviewers ||
+            { echo '::error::The "aminet" environment has no required reviewer'; exit 1; }
+      - run: gh release download "$TAG" --pattern 'lz4_library.*'
+      - name: Is the readme for this version?
+        run: |
+          grep -x "Version: *${TAG#v}" lz4_library.readme
+      - uses: sidick/aminet-release-action@v1
+        with:
+          filename: lz4_library.lha
+          readme: lz4_library.readme
+          category: util/libs
+          validate-only: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aminet
+          path: lz4_library.*
+          if-no-files-found: error
+
+  upload:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: aminet
+    steps:
+      # The files that were checked, even if the release has changed since.
+      - uses: actions/download-artifact@v8
+        with:
+          name: aminet
+      - uses: sidick/aminet-release-action@v1
+        with:
+          filename: lz4_library.lha
+          readme: lz4_library.readme
+          category: util/libs
