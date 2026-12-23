@@ -2,7 +2,10 @@
 """Make the files in tests/corpus and tests/foreign. They are committed and must
 not change without a reason: this records where they came from.
 
-usage: tools/make_corpus.py
+usage: tools/make_corpus.py [--packed]
+
+--packed makes only corpus/packed.txt again, for a new LZ4 that packs to other
+bytes. The other files stay: they check that it still reads the old data.
 
 Needs the lz4 command (1.11.1 was used), volamos, and the 68000 build with its
 tests (tools/amiga-make all; third_party/xpk). On macOS it also makes the
@@ -11,6 +14,7 @@ import os
 import shutil
 import struct
 import subprocess
+import sys
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -122,6 +126,13 @@ def amiga(*args):
     if done.returncode:
         raise SystemExit(f'test_corpus {args}: {done.returncode}: {done.stdout}')
     return done.stdout
+
+
+def packed():
+    # A library left from before the update would give the old results.
+    subprocess.run([f'{ROOT}/tools/amiga-make', 'CPU=68000', 'all'], check=True)
+    shutil.copy(f'{ROOT}/third_party/xpk/xpkmaster.library', AMIGA)
+    put('corpus/packed.txt', b'# What the 68000 build packs: file, setting, size, CRC-32.\n' + amiga('golden'))
 
 
 def plains():
@@ -295,10 +306,10 @@ def foreign():
 
 
 def main():
+    shutil.copy(f'{ROOT}/third_party/xpk/xpkmaster.library', AMIGA)
     for name in os.listdir(f'{TESTS}/corpus'):
         if name.endswith(('.bin', '.blk', '.lz4', '.xpk')):
             os.remove(f'{TESTS}/corpus/{name}')
-    shutil.copy(f'{ROOT}/third_party/xpk/xpkmaster.library', AMIGA)
     plains()
     blocks()
     bad_blocks()
@@ -308,7 +319,12 @@ def main():
     put('corpus/packed.txt', b'')
     put('corpus/manifest.txt', ('# Made by tools/make_corpus.py. README.md describes the lines.\n' +
                                 '\n'.join(lines) + '\n<corpus/packed.txt\n<foreign/manifest.txt\n').encode())
-    put('corpus/packed.txt', b'# What the 68000 build packs: file, setting, size, CRC-32.\n' + amiga('golden'))
+    packed()
 
 
-main()
+if sys.argv[1:] == ['--packed']:
+    packed()
+elif sys.argv[1:]:
+    raise SystemExit('usage: tools/make_corpus.py [--packed]')
+else:
+    main()

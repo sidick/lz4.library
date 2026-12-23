@@ -1,0 +1,25 @@
+name: lz4-version
+
+# Opens an issue when there is a newer LZ4 release than the one in upstream/.
+# GitHub stops scheduled workflows in a public repository after 60 days without
+# activity: start it again from the Actions tab.
+on:
+  schedule:
+    - cron: '29 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: lz4-version
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/check_lz4.py --create
+        env:
+          GH_TOKEN: ${{ github.token }}

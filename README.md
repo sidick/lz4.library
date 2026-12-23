@@ -53,6 +53,8 @@ Both test runs include the fixed files in `tests/corpus` (good and damaged block
 frames and XPK files) and `tests/foreign` (data packed by other LZ4
 implementations).
 
+A daily job, `tools/check_lz4.py`, opens an issue when there is a newer LZ4.
+
 ## Speed
 
 See `docs/benchmarks.md`. Every figure is from an emulator, and the two
