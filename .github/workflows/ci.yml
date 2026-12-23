@@ -15,48 +15,73 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: make test
-      - run: make asan
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: cmake --preset host
+      - run: cmake --build --preset host
+      - run: ctest --preset host -j "$(nproc)"
+      - run: cmake --preset asan
+      - run: cmake --build --preset asan
+      - run: ctest --preset asan -j "$(nproc)"
+      # The Amiga job exchanges files with it, and has no compiler for the host.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: host_client
+          path: build/host/host_client
+          retention-days: 2
 
   amiga:
-    name: Libraries for ${{ matrix.cpu }}, under volamos
+    name: Amiga libraries, under volamos
+    needs: host
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        cpu: ['68000', '68020']
-    # The image tools/amiga-make uses. Keep the two in step.
-    container: ghcr.io/sidick/amiga-dev:2
+    timeout-minutes: 60
+    # The image tools/crosstools uses. Keep the two in step.
+    container: amigadev/crosstools:m68k-amigaos@sha256:d380691c6d2863f8b718b45945554f327d4a361dce9a98fb7df6b11e5e370b4d
+    env:
+      VOLAMOS: volamos-v0.28.0-x86_64-unknown-linux-musl
+      VOLAMOS_URL: https://github.com/sidick/volamos/releases/download/v0.28.0
+      VOLAMOS_SHA256: 4206016ae916fdf1934e4fb2df3f4b1ec1e386c5381bf2984e18a7e9440899e5
     steps:
       - uses: actions/checkout@v7
+      - name: Install volamos
+        run: |
+          curl -fsSL --retry 3 -o /tmp/volamos.tar.gz "$VOLAMOS_URL/$VOLAMOS.tar.gz"
+          echo "$VOLAMOS_SHA256  /tmp/volamos.tar.gz" | sha256sum -c
+          tar xzf /tmp/volamos.tar.gz -C /tmp
+          install /tmp/$VOLAMOS/volamos /usr/local/bin/
+          volamos --version
+      - uses: actions/download-artifact@v8
+        with:
+          name: host_client
+          path: build/host
+      - run: chmod +x build/host/host_client
       # The XPK files are not in the repository; the script checks their hashes.
       - uses: actions/cache@v6
         with:
           path: third_party/xpk
           key: xpk-${{ hashFiles('tools/fetch-xpk.sh') }}
       - run: test -d third_party/xpk || tools/fetch-xpk.sh
-      - run: make -f Makefile.amiga CPU=${{ matrix.cpu }} test
-      # That build must also run on a 68040 and a 68060.
-      - if: matrix.cpu == '68020'
+      - run: cmake --preset amiga
+      - run: cmake --build --preset amiga
+      - run: ctest --preset amiga -j "$(nproc)"
+      - name: Make the release archive
+        run: cmake --build --preset dist
+      - name: Test the release archive
         run: |
-          for cpu in 68040 68060; do
-            make -f Makefile.amiga CPU=68020 RUN_CPU=$cpu test
-          done
-      # The archive has both builds.
-      - if: matrix.cpu == '68020'
-        run: make -f Makefile.amiga test-dist
-      - if: matrix.cpu == '68020'
-        uses: actions/upload-artifact@v7
+          cmake -G Ninja -S tests/dist -B build/dist-test
+          cmake --build build/dist-test
+          ctest --test-dir build/dist-test --output-on-failure -j "$(nproc)"
+      - uses: actions/upload-artifact@v7
         with:
           name: lz4_library
           path: |
-            build/dist/lz4_library.lha
-            build/dist/lz4_library.readme
+            build/amiga/dist/lz4_library.lha
+            build/amiga/dist/lz4_library.readme
       - uses: actions/upload-artifact@v7
         with:
-          name: lz4-${{ matrix.cpu }}
+          name: lz4-unstripped
           path: |
-            build/amiga-${{ matrix.cpu }}/lz4.library
-            build/amiga-${{ matrix.cpu }}/compressors/xpkLZ04.library
-            build/gen/lz4.doc
+            build/amiga/68000/*.library
+            build/amiga/68000/compressors/*.library
+            build/amiga/68020/*.library
+            build/amiga/68020/compressors/*.library
+            !build/amiga/*/xpkmaster.library

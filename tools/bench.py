@@ -3,7 +3,7 @@
 
 usage: tools/bench.py [-j JOBS] [-o DIR] [MACHINE...]
 
-Needs both library builds and test programs (tools/amiga-make CPU=... all),
+Needs both library builds and test programs (see "Building" in README.md),
 copperline and volamos. The data is the start, up to 128 KB, of each file of the
 Canterbury corpus, one XPK chunk each. To time a real Amiga, copy bench,
 bench.dat and an lz4.library from DIR to one directory there and run bench."""
@@ -65,8 +65,8 @@ def run(out, name, build):
     d = os.path.join(out, f'{name}-{build}')
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
-    shutil.copy(f'{ROOT}/build/amiga-68000/bench', d)
-    shutil.copy(f'{ROOT}/build/amiga-{build}/lz4.library', d)
+    shutil.copy(f'{ROOT}/build/amiga/68000/bench', d)
+    shutil.copy(f'{ROOT}/build/amiga/{build}/lz4.library', d)
     shutil.copy(f'{out}/bench.dat', d)
     if emulator == C:
         # AROS leaves the data cache of a 68030 and up off; SetPatch would turn it on.

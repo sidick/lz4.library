@@ -8,10 +8,9 @@ usage: tools/make_corpus.py [--packed]
 bytes. The other files stay: they check that it still reads the old data.
 
 Needs the lz4 command (1.11.1 was used), volamos, and the 68000 build with its
-tests (tools/amiga-make all; third_party/xpk). On macOS it also makes the
+tests (see "Building" in README.md). On macOS it also makes the
 foreign blocks with Apple's own LZ4 encoder."""
 import os
-import shutil
 import struct
 import subprocess
 import sys
@@ -19,7 +18,7 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = f'{ROOT}/tests'
-AMIGA = f'{ROOT}/build/amiga-68000'
+AMIGA = f'{ROOT}/build/amiga/68000'
 APPLE = '/usr/bin/compression_tool'
 WORDS = ('amiga copper blitter exec library chip ram guru workbench intuition the a of and to is '
          'screen window gadget signal task message port device interrupt disk sector track boot '
@@ -130,8 +129,8 @@ def amiga(*args):
 
 def packed():
     # A library left from before the update would give the old results.
-    subprocess.run([f'{ROOT}/tools/amiga-make', 'CPU=68000', 'all'], check=True)
-    shutil.copy(f'{ROOT}/third_party/xpk/xpkmaster.library', AMIGA)
+    for args in ['--preset', 'amiga'], ['--build', '--preset', 'amiga']:
+        subprocess.run([f'{ROOT}/tools/crosstools', 'cmake', *args], check=True)
     put('corpus/packed.txt', b'# What the 68000 build packs: file, setting, size, CRC-32.\n' + amiga('golden'))
 
 
@@ -306,7 +305,6 @@ def foreign():
 
 
 def main():
-    shutil.copy(f'{ROOT}/third_party/xpk/xpkmaster.library', AMIGA)
     for name in os.listdir(f'{TESTS}/corpus'):
         if name.endswith(('.bin', '.blk', '.lz4', '.xpk')):
             os.remove(f'{TESTS}/corpus/{name}')
