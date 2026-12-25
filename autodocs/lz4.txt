@@ -130,7 +130,7 @@ FUNCTION
 Returns the version of LZ4 the library is built from. This is not the version
 of the library.
 RESULT
-number - major * 10000 + minor * 100 + release: 11101 for LZ4 1.11.1.
+number - major * 10000 + minor * 100 + release: 11200 for LZ4 1.12.0.
 SEE ALSO
 LZ4_versionString()
 
@@ -140,7 +140,7 @@ FUNCTION
 Returns the version of LZ4 the library is built from. This is not the version
 of the library.
 RESULT
-string - for example "1.11.1". Read only, and valid while the library is open.
+string - for example "1.12.0". Read only, and valid while the library is open.
 SEE ALSO
 LZ4_versionNumber()
 
@@ -812,8 +812,8 @@ version - LZ4F_VERSION.
 RESULT
 error - 0, or an error: test it with LZ4F_isError().
 NOTES
-LZ4F_compressBegin() allocates further buffers. They stay with the context
-until it is freed.
+LZ4F_compressBegin() and LZ4F_compressUpdate() allocate further buffers. They
+stay with the context until it is freed.
 SEE ALSO
 LZ4F_freeCompressionContext(), LZ4F_compressBegin()
 
@@ -843,7 +843,9 @@ prefsPtr - how to write the frame, or NULL for the defaults. See
 RESULT
 size - number of bytes in dstBuffer, or an error: test it with LZ4F_isError().
 NOTES
-Allocates buffers, depending on the level and block size.
+Allocates memory for the level: about 16 KB, or 256 KB and more for the HC
+levels, from 2 up. The buffer for the data comes later, from
+LZ4F_compressUpdate().
 SEE ALSO
 LZ4F_createCompressionContext(), LZ4F_compressUpdate(), LZ4F_compressEnd()
 
@@ -883,6 +885,10 @@ size - number of bytes in dstBuffer, or an error: test it with LZ4F_isError().
 NOTES
 After an error the frame cannot be continued. Start again with
 LZ4F_compressBegin().
+
+May allocate a buffer of up to the frame's block size and 128 KB, so it can
+fail for lack of memory after the header is written. Library versions before
+1.2 allocated it in LZ4F_compressBegin().
 SEE ALSO
 LZ4F_compressBound(), LZ4F_compressBegin(), LZ4F_compressEnd()
 
@@ -974,6 +980,9 @@ FUNCTION
 Says how a frame was written: for example its block size, unpacked size and
 dictionary. Call it before the first LZ4F_decompress() of a frame, or later to
 get the same information again. It is not needed for unpacking.
+
+After the end of a frame, a call with 0 bytes gives the information of that
+frame again, and the result is 0. Library versions before 1.2 give an error.
 INPUTS
 dctx - the context.
 frameInfoPtr - structure to fill in. See --frame-preferences--.
@@ -1005,15 +1014,18 @@ srcSizePtr - number of bytes there. Changed to the number used.
 dOptPtr - options, or NULL. Clear the structure before setting a field:
     stableDst - 1 promises that the last 64 KB of unpacked data are always
         directly before dstBuffer, for the rest of the frame.
-    skipChecksums - 1 ignores the checksums for the rest of the frame, which
-        saves time.
+    skipChecksums - LZ4F_skipAllChecksums ignores the checksums for the rest
+        of the frame, which saves time. LZ4F_skipContentChecksum and
+        LZ4F_skipBlockChecksums ignore only one kind; library versions before
+        1.2 take them as LZ4F_skipAllChecksums. Other values are an error.
 RESULT
 hint - one of:
     0 - the frame is complete. Bytes not used may be another frame.
     more than 0 - there is more to come. The number is how many bytes would
         suit the next call best, but any number will do.
     an error - test it with LZ4F_isError(). The data may be wrong. Call
-        LZ4F_resetDecompressionContext() before using the context again.
+        LZ4F_resetDecompressionContext() before using the context again:
+        without it, every further call gives an error.
 EXAMPLE
 /* Unpack from one file to another. */
 size_t hint = 1;

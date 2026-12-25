@@ -5,8 +5,8 @@
  * revision goes up for every other release, LZ4 updates included, and restarts
  * at 0 with a new version. The date is day.month.year. */
 #define LIB_VERSION  1
-#define LIB_REVISION 1
-#define LIB_DATE     "22.12.2026"
+#define LIB_REVISION 2
+#define LIB_DATE     "25.12.2026"
 
 #define LIB_STR2(x) #x
 #define LIB_STR(x) LIB_STR2(x)

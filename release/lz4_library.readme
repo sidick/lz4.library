@@ -1,13 +1,13 @@
-Short:        LZ4 1.11.1 shared library and XPK packer
+Short:        LZ4 1.12.0 shared library and XPK packer
 Author:       simond@irrelevant.org (Simon Dick), Yann Collet
 Uploader:     simond@irrelevant.org (Simon Dick)
 Type:         util/libs
-Version:      1.1
+Version:      1.2
 Architecture: m68k-amigaos >= 2.0
 Distribution: Aminet
 
 LZ4 is a compressor that is quick to pack and very quick to unpack. This is
-LZ4 1.11.1 as lz4.library, a shared library, with xpkLZ04.library, an XPK
+LZ4 1.12.0 as lz4.library, a shared library, with xpkLZ04.library, an XPK
 packer that uses it.
 
 - Programs use LZ4's standard C functions: blocks, streaming, high
@@ -29,6 +29,11 @@ tried. Reports from real machines are welcome.
 
 xpkLZ04.library needs lz4.library and xpkmaster.library (the XPK user
 package on Aminet).
+
+Changes in 1.2: LZ4 1.12.0, which fixes several bugs, some of them with
+damaged or hostile data. After an error, LZ4F_decompress() now gives errors
+until LZ4F_resetDecompressionContext() is called, as the autodoc has always
+asked for.
 
 Changes in 1.1: with little memory free, the XPK modes 95 to 100 could store
 data unpacked. They now give an error, or use a faster setting if the

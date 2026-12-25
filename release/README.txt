@@ -1,4 +1,4 @@
-lz4.library: LZ4 1.11.1 as a shared library, with an XPK packer
+lz4.library: LZ4 1.12.0 as a shared library, with an XPK packer
 
 What has been tested
 

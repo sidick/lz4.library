@@ -1,6 +1,6 @@
 # lz4.library
 
-[LZ4](https://lz4.org) 1.11.1 as a shared library for classic AmigaOS (68000 and
+[LZ4](https://lz4.org) 1.12.0 as a shared library for classic AmigaOS (68000 and
 up), with `xpkLZ04.library`, an XPK packer that uses it.
 
 Download it from the
