@@ -246,7 +246,15 @@ static void test_frame(void)
     c = LZ4F_compressFrame(cmp, CAP, src, N, &p);
     cmp[c / 2] ^= 0x55;
     CHECK(unframe(dctx, cmp, c, NULL, 0) == -1);
+    /* The context gives errors until it is reset, also for a good frame. */
+    cmp[c / 2] ^= 0x55;
+    CHECK(unframe(dctx, cmp, c, NULL, 0) == -1);
     LZ4F_resetDecompressionContext(dctx);
+    CHECK(unframe(dctx, cmp, c, NULL, 0) == N && !memcmp(src, out, N));
+    /* The frame that has just ended can still be asked about. */
+    n = 0;
+    memset(&info, 0, sizeof info);
+    CHECK(LZ4F_getFrameInfo(dctx, &info, cmp, &n) == 0 && info.contentSize == N);
 
     CHECK(LZ4F_compressBound(PART, &p) > PART);
     c = LZ4F_compressBegin(cctx, cmp, CAP, &p);
