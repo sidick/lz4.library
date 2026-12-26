@@ -8,7 +8,7 @@
 # GCC 16.2 of the tag m68k-amigaos-gcc10. Then delete build/amiga, as Ninja does not
 # notice another compiler.
 set -eu
-IMAGE="${CROSSTOOLS_IMAGE:-amigadev/crosstools:m68k-amigaos@sha256:d380691c6d2863f8b718b45945554f327d4a361dce9a98fb7df6b11e5e370b4d}"
+IMAGE="${CROSSTOOLS_IMAGE:-amigadev/crosstools:m68k-amigaos@sha256:9be9ee180fc89dd2cdfe064506399d94a92c3809a9a66197a1ee6e5968a105ab}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # So that the files belong to the user. Without root, Docker sees to that itself.
 user="--user $(id -u):$(id -g)"
