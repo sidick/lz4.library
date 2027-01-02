@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # The image tools/crosstools uses. Keep the two in step.
-    container: amigadev/crosstools:m68k-amigaos@sha256:9be9ee180fc89dd2cdfe064506399d94a92c3809a9a66197a1ee6e5968a105ab
+    container: amigadev/crosstools:m68k-amigaos@sha256:173c639dd3fa4be14b4f6713b3e0ebae24b868ace26a26533c474974e1cf3e5f
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
